@@ -7,6 +7,7 @@ const passport = require('./config/passport');
 const authRoutes = require('./routes/auth.routes');
 const tmdbRoutes = require('./routes/tmdb.routes');
 const userDataRoutes = require('./routes/userData.routes');
+const interactionsRoutes = require('./routes/interactions.routes');
 
 const app = express();
 
@@ -32,6 +33,7 @@ mongoose.connect(process.env.MONGO_URI, {
 app.use('/auth', authRoutes);
 app.use('/api', tmdbRoutes);
 app.use('/api/user', userDataRoutes);
+app.use('/api/interactions', interactionsRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

@@ -1,6 +1,7 @@
 const Watched = require('../models/Watched');
 const Interested = require('../models/Interested');
 const Rating = require('../models/Rating');
+const { logInteraction } = require('./interactions.controller');
 
 function resolvePosterUrl(poster, poster_path) {
   const raw = poster || poster_path || '';
@@ -66,6 +67,7 @@ exports.addWatched = async (req, res) => {
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
+    await logInteraction(req.user.id, mType, mId, 'watched');
     return res.status(201).json(formatMediaItem(doc, 'watchedAt'));
   } catch (err) {
     console.error('Error adding watched item:', err);
@@ -137,6 +139,7 @@ exports.addInterested = async (req, res) => {
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
+    await logInteraction(req.user.id, mType, mId, 'interested');
     return res.status(201).json(formatMediaItem(doc, 'interestedAt'));
   } catch (err) {
     console.error('Error adding interested item:', err);
@@ -218,6 +221,8 @@ exports.setRating = async (req, res) => {
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
+    // A rating is a 'watched' event with a score; liked/disliked come from explicit thumbs.
+    await logInteraction(req.user.id, mType, mId, 'watched', doc.rating);
     return res.json({
       id: doc.mediaId,
       mediaId: doc.mediaId,
