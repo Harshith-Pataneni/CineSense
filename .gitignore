@@ -3,3 +3,16 @@ node_modules/
 backend/node_modules/
 backend/.env
 interview_prep/
+
+# --- ML service ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+ml-service/artifacts/*
+!ml-service/artifacts/MANIFEST.md
+data/
+ml-service/data/
+reports/
