@@ -119,6 +119,16 @@ exports.similar = async (req, res) => {
   }
 };
 
+exports.title = async (req, res) => {
+  const { type, id } = req.params;
+  if (!['movie', 'tv'].includes(type) || !/^d+$/.test(id)) return res.status(400).json({ error: 'bad key' });
+  try {
+    return res.json(await ml.title(type, id));
+  } catch (err) {
+    return res.status(err.status === 404 ? 404 : 503).json({ error: 'title unavailable' });
+  }
+};
+
 const REC_EVENTS = new Set(['impression', 'open_detail', 'add_interested', 'add_watched', 'dismiss']);
 
 exports.logEvents = async (req, res) => {

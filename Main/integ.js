@@ -8,7 +8,7 @@ const FALLBACK_POSTER = 'https://images.unsplash.com/photo-1489599849927-2ee91ce
 const platforms = [
   { id: 8, name: 'Netflix', color: '#e50914' },
   { id: 119, name: 'Prime Video', color: '#00a8e1' },
-  { id: 122, name: 'Disney+ Hotstar', color: '#2264d1' },
+  { id: 122, name: 'JioHotstar', color: '#2264d1' },
   { id: 237, name: 'SonyLIV', color: '#00b4d8' },
   { id: 232, name: 'Zee5', color: '#9333ea' }
 ];
@@ -335,22 +335,112 @@ document.getElementById('clearInterestedBtn')?.addEventListener('click', () => {
 let recommendedLoaded = false;
 let popularLoaded = false;
 
-async function loadRecommendedTab() {
-  if (recommendedLoaded) return;
+async function loadRecommendedTab(force = false) {
+  if (recommendedLoaded && !force) return;
   const container = document.getElementById('recommendedList');
   if (!container) return;
+  const R = window.CineSenseReco;
 
-  container.innerHTML = `<div style="text-align: center; padding: 30px;"><div class="dice-spinner" style="font-size: 2rem;">🎲</div><p style="font-size: 0.85rem; color: var(--text-muted);">Finding top recommendations...</p></div>`;
+  container.innerHTML = `<div style="text-align: center; padding: 30px;"><div class="dice-spinner" style="font-size: 2rem;">🎲</div><p style="font-size: 0.85rem; color: var(--text-muted);">Personalizing your picks...</p></div>`;
 
   try {
-    const res = await fetch(`${API_BASE_URL}/trending?mediaType=all&timeWindow=week`);
-    const data = await res.json();
-    const items = (data.results || []).filter(item => item && item.poster_path).slice(0, 10);
-    renderSidebarItems(container, items);
+    const data = await R.recommend({ k: 12 });
+    if (data.history_size === 0 && !data.diagnostics?.degraded) {
+      renderOnboarding(container);
+      return;
+    }
+    renderFeed(container, data);
     recommendedLoaded = true;
   } catch (e) {
     container.innerHTML = `<p style="text-align: center; color: var(--text-dim); padding: 20px;">Could not load recommendations.</p>`;
   }
+}
+
+// Personalized feed with reason chips; logs impressions and opens for online evaluation.
+function renderFeed(container, data) {
+  const R = window.CineSenseReco;
+  container.replaceChildren();
+  if (data.diagnostics?.degraded) {
+    const note = document.createElement('div');
+    note.className = 'cs-degraded';
+    note.textContent = 'Personalization is temporarily unavailable — showing popular picks.';
+    container.appendChild(note);
+  }
+  const items = data.items || [];
+  items.forEach((it, position) => {
+    const item = R.toLegacyItem(it);
+    const card = document.createElement('div');
+    card.className = 'sidebar-media-item';
+    const img = document.createElement('img');
+    img.className = 'sidebar-media-thumb';
+    img.src = item.poster; img.alt = ''; img.onerror = () => { img.src = FALLBACK_POSTER; };
+    const info = document.createElement('div');
+    info.className = 'sidebar-media-info';
+    const title = document.createElement('div');
+    title.className = 'sidebar-media-title';
+    title.textContent = item.title; title.title = item.title;
+    const meta = document.createElement('div');
+    meta.className = 'sidebar-media-meta';
+    meta.textContent = `⭐ ${item.rating}  ·  ${item.year}  ·  ${item.type === 'tv' ? 'Series' : 'Film'}`;
+    info.append(title, meta, R.reasonChips(it.reasons));
+    card.append(img, info);
+    card.addEventListener('click', () => {
+      R.logRecEvent({ request_id: data.request_id, model_version: data.model_version, variant: data.variant, surface: 'feed', event: 'open_detail', key: it.key, position });
+      showItemDetailsModal({ ...item, recRequest: { request_id: data.request_id, model_version: data.model_version, variant: data.variant, position, surface: 'feed' } });
+    });
+    container.appendChild(card);
+    R.logRecEvent({ request_id: data.request_id, model_version: data.model_version, variant: data.variant, surface: 'feed', event: 'impression', key: it.key, position });
+  });
+  if (!items.length) container.insertAdjacentHTML('beforeend', '<p style="text-align:center;color:var(--text-dim);padding:20px;">No picks right now.</p>');
+}
+
+// Cold start: ask for a few titles the user loves (search autocomplete), store as "liked".
+function renderOnboarding(container) {
+  const R = window.CineSenseReco;
+  const picked = new Map();
+  container.replaceChildren();
+  const box = document.createElement('div');
+  box.className = 'cs-onboard';
+  const h = document.createElement('h4'); h.textContent = 'Tell us 5 titles you love';
+  const p = document.createElement('p'); p.style.cssText = 'font-size:0.8rem;color:var(--text-muted);margin:0';
+  p.textContent = 'Search and tap to pick. Your feed is built from these.';
+  const input = document.createElement('input'); input.placeholder = 'e.g. Interstellar, Panchayat, 3 Idiots';
+  input.setAttribute('aria-label', 'Search titles you love');
+  const results = document.createElement('div'); results.className = 'cs-onboard-results';
+  const done = document.createElement('button'); done.type = 'button'; done.className = 'btn-spin-again'; done.style.marginTop = '8px';
+  const updateDone = () => { done.textContent = picked.size ? `Build my feed (${picked.size} picked)` : 'Pick a few titles'; done.disabled = picked.size === 0; };
+  updateDone();
+  let t = null;
+  input.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      const q = input.value.trim();
+      if (q.length < 2) { results.replaceChildren(); return; }
+      try {
+        const data = await R.search(q);
+        results.replaceChildren();
+        for (const it of data.items || []) {
+          const b = document.createElement('button'); b.type = 'button';
+          b.textContent = `${it.title} (${it.year || '—'}) · ${it.media_type === 'tv' ? 'Series' : 'Film'}`;
+          if (picked.has(it.key)) b.classList.add('cs-on');
+          b.addEventListener('click', () => {
+            if (picked.has(it.key)) picked.delete(it.key); else picked.set(it.key, it);
+            b.classList.toggle('cs-on', picked.has(it.key));
+            updateDone();
+          });
+          results.appendChild(b);
+        }
+      } catch (e) { results.textContent = 'Search is unavailable right now.'; }
+    }, 250);
+  });
+  done.addEventListener('click', async () => {
+    done.disabled = true; done.textContent = 'Building…';
+    await Promise.all([...picked.keys()].map(k => R.logInteraction(k, 'liked')));
+    recommendedLoaded = false;
+    loadRecommendedTab(true);
+  });
+  box.append(h, p, input, results, done);
+  container.appendChild(box);
 }
 
 async function loadPopularTab() {
@@ -448,98 +538,13 @@ if (userNameText) userNameText.textContent = userName;
 if (menuName) menuName.textContent = userName;
 if (menuEmail) menuEmail.textContent = userEmail;
 
-// ─── CHAT WINDOW CONTROLLER ───
-const chatTriggerBtn = document.getElementById('chatTriggerBtn');
-const chatWindow = document.getElementById('chatWindow');
-const chatCloseBtn = document.getElementById('chatCloseBtn');
-const chatForm = document.getElementById('chatForm');
-const chatInput = document.getElementById('chatInput');
-const chatMessages = document.getElementById('chatMessages');
-const chatBody = document.getElementById('chatBody');
-
-function toggleChat(forceOpen) {
-  if (!chatWindow || !chatTriggerBtn) return;
-  const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !chatWindow.classList.contains('open');
-
-  if (shouldOpen) {
-    if (userBar) {
-      userBar.classList.remove('open');
-      userBarBtn?.setAttribute('aria-expanded', false);
-    }
-    chatWindow.classList.add('open');
-    chatWindow.setAttribute('aria-hidden', 'false');
-    chatTriggerBtn.classList.add('chat-open');
-    chatTriggerBtn.setAttribute('aria-expanded', 'true');
-    setTimeout(() => {
-      chatInput?.focus();
-      if (chatBody) chatBody.scrollTop = chatBody.scrollHeight;
-    }, 50);
-  } else {
-    chatWindow.classList.remove('open');
-    chatWindow.setAttribute('aria-hidden', 'true');
-    chatTriggerBtn.classList.remove('chat-open');
-    chatTriggerBtn.setAttribute('aria-expanded', 'false');
-  }
-}
-
-if (chatTriggerBtn && chatWindow) {
-  chatTriggerBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleChat();
-  });
-
-  chatCloseBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleChat(false);
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && chatWindow.classList.contains('open')) {
-      toggleChat(false);
-    }
-  });
-
-  // Sending messages (User-side only, no bot responses)
-  chatForm?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (!chatInput) return;
-    const text = chatInput.value.trim();
-    if (!text) return;
-
-    const row = document.createElement('div');
-    row.className = 'chat-msg-row';
-
-    const bubble = document.createElement('div');
-    bubble.className = 'chat-bubble-outgoing';
-    bubble.textContent = text;
-
-    const time = document.createElement('span');
-    time.className = 'chat-msg-time';
-    const now = new Date();
-    time.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-    row.appendChild(bubble);
-    row.appendChild(time);
-
-    if (chatMessages) {
-      chatMessages.appendChild(row);
-    }
-
-    chatInput.value = '';
-    chatInput.focus();
-
-    if (chatBody) {
-      chatBody.scrollTop = chatBody.scrollHeight;
-    }
-  });
-}
+// Chat: rendered by ../public/shared/chat-widget.js (agent over WebSocket).
 
 const userBar = document.getElementById('userBar');
 const userBarBtn = document.getElementById('userBarBtn');
 if (userBar && userBarBtn) {
   userBarBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    toggleChat(false);
     const isOpen = userBar.classList.toggle('open');
     userBarBtn.setAttribute('aria-expanded', isOpen);
   });
@@ -598,8 +603,8 @@ window.addEventListener('keydown', (e) => {
 
 // ─── API HELPERS (RESILIENT & GUARANTEED RESULTS) ───
 async function fetchRandomItem(type = 'movie', platformId = null) {
-  // Provider 315 is Disney+ Hotstar in India (122 is alias)
-  const provider = platformId === 122 ? '315|122' : platformId;
+  // Hotstar is JioHotstar (2336) in India; 122/315 are legacy ids with a few stragglers.
+  const provider = platformId === 122 ? '2336|122|315' : platformId;
   const provParam = platformId ? `&with_watch_providers=${encodeURIComponent(provider)}&watch_region=IN` : '';
 
   // Random page 1 or 2
@@ -692,6 +697,44 @@ function showChoiceModal(platform) {
 }
 
 // ─── VIEW 2: RECOMMENDATION SPOTLIGHT MODAL ───
+// The decider asks the recommender for one personalized, quality-aware random pick
+// (softmax sampling over the top 50). "Spin Again" uses a new seed and excludes
+// everything already shown this session. The old weighted-random path is the fallback.
+const DECIDER_SHOWN_KEY = 'cs_decider_shown';
+
+function deciderShown() {
+  try { return JSON.parse(sessionStorage.getItem(DECIDER_SHOWN_KEY) || '[]'); } catch (e) { return []; }
+}
+
+function rememberShown(key) {
+  const list = deciderShown().filter(k => k !== key);
+  list.push(key);
+  try { sessionStorage.setItem(DECIDER_SHOWN_KEY, JSON.stringify(list.slice(-200))); } catch (e) {}
+}
+
+async function fetchPersonalizedPick(type, platform) {
+  const R = window.CineSenseReco;
+  if (!R) return null;
+  const filters = {};
+  if (type) filters.media_type = type;
+  const platKey = platform ? R.PLATFORM_ID_TO_KEY[platform.id] : null;
+  if (platKey) filters.platforms = [platKey];
+  try {
+    const data = await R.recommend({ mode: 'decider', filters, k: 1, seed: Math.floor(Math.random() * 1e9), exclude_keys: deciderShown() });
+    const it = (data.items || [])[0];
+    if (!it) return null;
+    rememberShown(it.key);
+    const item = R.toLegacyItem(it);
+    item.platform = platform || item.platform || platforms[0];
+    item.snapshot = data.diagnostics && data.diagnostics.snapshot_date;
+    item.recRequest = { request_id: data.request_id, model_version: data.model_version, variant: data.variant, position: 0, surface: 'decider' };
+    R.logRecEvent({ ...item.recRequest, event: 'impression', key: it.key });
+    return item;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function loadAndShowRecommendation(type, platform, spinContext) {
   const typeLabel = type === 'movie' ? 'Movie' : 'TV Series';
   const platformName = platform ? platform.name : 'Streaming Platforms';
@@ -704,8 +747,12 @@ async function loadAndShowRecommendation(type, platform, spinContext) {
     </div>
   `);
 
-  const rawItem = await fetchRandomItem(type, platform?.id);
-  if (!rawItem) {
+  let item = await fetchPersonalizedPick(type, platform);
+  if (!item) {
+    const rawItem = await fetchRandomItem(type, platform?.id);
+    if (rawItem) item = formatTitle(rawItem, type, platform);
+  }
+  if (!item) {
     if (modalBody) {
       modalBody.innerHTML = `
         <div style="text-align: center; padding: 40px 20px;">
@@ -722,7 +769,6 @@ async function loadAndShowRecommendation(type, platform, spinContext) {
     return;
   }
 
-  const item = formatTitle(rawItem, type, platform);
   const trailerUrl = await getTrailerUrl(item.id, type, item.title, item.year);
 
   renderSpotlightModalContent(item, typeLabel, trailerUrl, () => {
@@ -932,9 +978,46 @@ function renderSpotlightModalContent(item, typeLabel, trailerUrl, onSpinAgain) {
     }
   });
 
+  // Explicit feedback: thumbs + "not interested" go to the interaction log.
+  const R = window.CineSenseReco;
+  const itemKey = `${item.type || 'movie'}:${item.id}`;
+  const actionsRow = modalBody.querySelector('.spotlight-actions');
+  if (R && actionsRow) {
+    const fb = document.createElement('div');
+    fb.className = 'cs-feedback';
+    [['👍 Loved it', 'liked'], ['👎 Not for me', 'disliked'], ['🙈 Not interested', 'skipped']].forEach(([label, event]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = label;
+      btn.addEventListener('click', () => {
+        R.logInteraction(itemKey, event);
+        fb.querySelectorAll('button').forEach(x => x.classList.remove('cs-on'));
+        btn.classList.add('cs-on');
+        if (event === 'skipped' && item.recRequest) R.logRecEvent({ ...item.recRequest, event: 'dismiss', key: itemKey });
+        recommendedLoaded = false;
+      });
+      fb.appendChild(btn);
+    });
+    actionsRow.insertAdjacentElement('afterend', fb);
+  }
+  if (item.snapshot) {
+    const pill = modalBody.querySelector('.spotlight-platform-pill');
+    if (pill) {
+      const snap = document.createElement('span');
+      snap.className = 'cs-snapshot';
+      snap.textContent = `availability as of ${item.snapshot}`;
+      pill.insertAdjacentElement('afterend', snap);
+    }
+  }
+  if (item.reasons && item.reasons.length && R) {
+    const titleEl = modalBody.querySelector('.spotlight-title');
+    if (titleEl) titleEl.insertAdjacentElement('afterend', R.reasonChips(item.reasons, 3));
+  }
+
   // Toggle Interested Button Handler
   document.getElementById('toggleInterestedBtn')?.addEventListener('click', () => {
     const isNowInterested = toggleInterested(item);
+    if (isNowInterested && item.recRequest && R) R.logRecEvent({ ...item.recRequest, event: 'add_interested', key: itemKey });
     const btn = document.getElementById('toggleInterestedBtn');
     if (btn) {
       btn.classList.toggle('active', isNowInterested);
@@ -945,6 +1028,7 @@ function renderSpotlightModalContent(item, typeLabel, trailerUrl, onSpinAgain) {
   // Toggle Watched Button Handler
   document.getElementById('toggleWatchedBtn')?.addEventListener('click', () => {
     const isNowWatched = toggleWatched(item);
+    if (isNowWatched && item.recRequest && R) R.logRecEvent({ ...item.recRequest, event: 'add_watched', key: itemKey });
     const btn = document.getElementById('toggleWatchedBtn');
     if (btn) {
       btn.classList.toggle('active', isNowWatched);
@@ -1001,6 +1085,30 @@ document.getElementById('pickRandomMovieBtn')?.addEventListener('click', () => {
 document.getElementById('pickRandomSeriesBtn')?.addEventListener('click', () => {
   loadAndShowRecommendation('tv', null, 'series');
 });
+
+// ─── PAGE ADAPTER FOR THE AGENT (public/shared/ui-actions.js) ───
+window.CineSenseUI = {
+  page: 'main',
+  ready: true,
+  async openDecider(type, platformKey) {
+    const R = window.CineSenseReco;
+    const pid = platformKey && R ? R.PLATFORM_KEY_TO_ID[platformKey] : null;
+    const platform = pid ? platforms.find(p => p.id === pid) : null;
+    if (!type) { handleSurpriseMe(); return { opened: 'surprise' }; }
+    loadAndShowRecommendation(type, platform, type === 'movie' ? 'movie' : 'series');
+    return { opened: type, platform: platformKey || null };
+  },
+  async openDetail(key) {
+    const R = window.CineSenseReco;
+    const t = await R.title(key);
+    const item = R.toLegacyItem({ ...t, media_type: t.media_type || key.split(':')[0] });
+    item.snapshot = t.snapshot_date;
+    showItemDetailsModal(item);
+    return { opened: key };
+  },
+  getState() { return {}; },
+};
+window.dispatchEvent(new Event('cinesense:ui-ready'));
 
 // Initial boot
 updateWatchedUI();

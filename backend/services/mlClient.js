@@ -61,5 +61,6 @@ module.exports = {
   rank: (body, opts) => call('POST', '/v1/rank', body, opts),
   similar: (type, id, query = '', opts) => call('GET', `/v1/similar/${type}/${id}${query}`, null, opts),
   title: (type, id, opts) => call('GET', `/v1/title/${type}/${id}`, null, opts),
+  taste: (body, opts) => call('POST', '/v1/taste', body, opts),
   health: (opts) => call('GET', '/health', null, opts),
 };

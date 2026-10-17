@@ -1,0 +1,166 @@
+{
+  "extractor": "rule",
+  "date": "2026-10-17",
+  "overall": {
+    "n": 64,
+    "json_valid_rate": 1,
+    "field_precision": 0.9799,
+    "field_recall": 0.9865,
+    "exact_match": 0.9219
+  },
+  "by_split": {
+    "dev": {
+      "n": 44,
+      "json_valid_rate": 1,
+      "field_precision": 0.972,
+      "field_recall": 0.9905,
+      "exact_match": 0.9091
+    },
+    "heldout": {
+      "n": 20,
+      "json_valid_rate": 1,
+      "field_precision": 1,
+      "field_recall": 0.9767,
+      "exact_match": 0.95
+    }
+  },
+  "by_category": {
+    "vague": {
+      "n": 12,
+      "json_valid_rate": 1,
+      "field_precision": 0.9333,
+      "field_recall": 0.9333,
+      "exact_match": 0.8333
+    },
+    "negation": {
+      "n": 6,
+      "json_valid_rate": 1,
+      "field_precision": 0.9231,
+      "field_recall": 1,
+      "exact_match": 0.8333
+    },
+    "runtime": {
+      "n": 6,
+      "json_valid_rate": 1,
+      "field_precision": 1,
+      "field_recall": 1,
+      "exact_match": 1
+    },
+    "era": {
+      "n": 6,
+      "json_valid_rate": 1,
+      "field_precision": 1,
+      "field_recall": 1,
+      "exact_match": 1
+    },
+    "language": {
+      "n": 7,
+      "json_valid_rate": 1,
+      "field_precision": 1,
+      "field_recall": 1,
+      "exact_match": 1
+    },
+    "platform": {
+      "n": 6,
+      "json_valid_rate": 1,
+      "field_precision": 1,
+      "field_recall": 1,
+      "exact_match": 1
+    },
+    "rating": {
+      "n": 4,
+      "json_valid_rate": 1,
+      "field_precision": 1,
+      "field_recall": 0.9,
+      "exact_match": 0.75
+    },
+    "combo": {
+      "n": 7,
+      "json_valid_rate": 1,
+      "field_precision": 1,
+      "field_recall": 1,
+      "exact_match": 1
+    },
+    "contradiction": {
+      "n": 4,
+      "json_valid_rate": 1,
+      "field_precision": 0.875,
+      "field_recall": 1,
+      "exact_match": 0.75
+    },
+    "followup": {
+      "n": 6,
+      "json_valid_rate": 1,
+      "field_precision": 1,
+      "field_recall": 1,
+      "exact_match": 1
+    }
+  },
+  "failure_buckets": {
+    "genre_mapping": 3,
+    "negation": 1,
+    "runtime": 1
+  },
+  "failures": [
+    {
+      "id": 2,
+      "text": "I want to laugh tonight",
+      "bucket": "genre_mapping",
+      "missed": [
+        [
+          "genres_include",
+          "Comedy"
+        ]
+      ],
+      "spurious": []
+    },
+    {
+      "id": 10,
+      "text": "no horror please, something light",
+      "bucket": "negation",
+      "missed": [],
+      "spurious": [
+        [
+          "genres_include",
+          "Comedy"
+        ]
+      ]
+    },
+    {
+      "id": 42,
+      "text": "critically acclaimed dramas",
+      "bucket": "genre_mapping",
+      "missed": [
+        [
+          "genres_include",
+          "Drama"
+        ]
+      ],
+      "spurious": []
+    },
+    {
+      "id": 51,
+      "text": "a short movie that is over 3 hours",
+      "bucket": "runtime",
+      "missed": [],
+      "spurious": [
+        [
+          "max_runtime",
+          100
+        ]
+      ]
+    },
+    {
+      "id": 61,
+      "text": "a documentary about space",
+      "bucket": "genre_mapping",
+      "missed": [],
+      "spurious": [
+        [
+          "genres_include",
+          "Science Fiction"
+        ]
+      ]
+    }
+  ]
+}

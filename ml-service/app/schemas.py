@@ -101,3 +101,7 @@ class RankResponse(BaseModel):
     model_version: str
     keys: list[str]
     scores: list[float]
+
+
+class TasteRequest(BaseModel):
+    user: User = Field(default_factory=User)

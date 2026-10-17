@@ -1,0 +1,64 @@
+{"id":1,"split":"dev","cat":"vague","text":"something cozy and feel-good","gold":{}}
+{"id":2,"split":"dev","cat":"vague","text":"I want to laugh tonight","gold":{"genres_include":["Comedy"]}}
+{"id":3,"split":"dev","cat":"vague","text":"a mind-bending sci-fi movie","gold":{"media_type":"movie","genres_include":["Science Fiction"]}}
+{"id":4,"split":"dev","cat":"vague","text":"slow burn psychological thriller","gold":{"genres_include":["Thriller"]}}
+{"id":5,"split":"dev","cat":"vague","text":"something to watch with my parents","gold":{}}
+{"id":6,"split":"heldout","cat":"vague","text":"a scary movie for halloween night","gold":{"media_type":"movie","genres_include":["Horror"]}}
+{"id":7,"split":"heldout","cat":"vague","text":"romantic comedy for date night","gold":{"genres_include":["Romance","Comedy"]}}
+{"id":8,"split":"dev","cat":"vague","text":"an emotional drama that will make me cry","gold":{"genres_include":["Drama"]}}
+{"id":9,"split":"dev","cat":"negation","text":"a thriller but nothing too gory","gold":{"genres_include":["Thriller"],"genres_exclude":["Horror"]}}
+{"id":10,"split":"dev","cat":"negation","text":"no horror please, something light","gold":{"genres_exclude":["Horror"]}}
+{"id":11,"split":"dev","cat":"negation","text":"a series that is not a comedy","gold":{"media_type":"tv","genres_exclude":["Comedy"]}}
+{"id":12,"split":"heldout","cat":"negation","text":"action movie without any romance","gold":{"media_type":"movie","genres_include":["Action"],"genres_exclude":["Romance"]}}
+{"id":13,"split":"heldout","cat":"negation","text":"anything except documentaries","gold":{"genres_exclude":["Documentary"]}}
+{"id":14,"split":"dev","cat":"negation","text":"crime drama, avoid anything scary","gold":{"genres_include":["Crime","Drama"],"genres_exclude":["Horror"]}}
+{"id":15,"split":"dev","cat":"runtime","text":"a funny movie under 2 hours","gold":{"media_type":"movie","genres_include":["Comedy"],"max_runtime":120}}
+{"id":16,"split":"dev","cat":"runtime","text":"something under 90 minutes","gold":{"max_runtime":90}}
+{"id":17,"split":"dev","cat":"runtime","text":"a short film I can finish on my lunch break","gold":{"media_type":"movie","max_runtime":100}}
+{"id":18,"split":"heldout","cat":"runtime","text":"a long epic over 3 hours","gold":{"min_runtime":180}}
+{"id":19,"split":"heldout","cat":"runtime","text":"thriller less than 100 mins","gold":{"genres_include":["Thriller"],"max_runtime":100}}
+{"id":20,"split":"dev","cat":"runtime","text":"a quick sitcom with short episodes","gold":{"media_type":"tv","genres_include":["Comedy"],"max_runtime":100}}
+{"id":21,"split":"dev","cat":"era","text":"90s action movies","gold":{"media_type":"movie","genres_include":["Action"],"era_from":1990,"era_to":1999}}
+{"id":22,"split":"dev","cat":"era","text":"a classic film from the 70s","gold":{"media_type":"movie","era_from":1970,"era_to":1979}}
+{"id":23,"split":"dev","cat":"era","text":"recent sci-fi series","gold":{"media_type":"tv","genres_include":["Science Fiction"],"era_from":2023}}
+{"id":24,"split":"heldout","cat":"era","text":"comedies made after 2015","gold":{"genres_include":["Comedy"],"era_from":2015}}
+{"id":25,"split":"heldout","cat":"era","text":"thrillers released before 2000","gold":{"genres_include":["Thriller"],"era_to":1999}}
+{"id":26,"split":"dev","cat":"era","text":"2000s romance movies","gold":{"media_type":"movie","genres_include":["Romance"],"era_from":2000,"era_to":2009}}
+{"id":27,"split":"dev","cat":"language","text":"a Hindi comedy","gold":{"genres_include":["Comedy"],"languages":["Hindi"]}}
+{"id":28,"split":"dev","cat":"language","text":"Tamil action films","gold":{"media_type":"movie","genres_include":["Action"],"languages":["Tamil"]}}
+{"id":29,"split":"dev","cat":"language","text":"a good Korean drama series","gold":{"media_type":"tv","genres_include":["Drama"],"languages":["Korean"]}}
+{"id":30,"split":"heldout","cat":"language","text":"Malayalam thriller movie","gold":{"media_type":"movie","genres_include":["Thriller"],"languages":["Malayalam"]}}
+{"id":31,"split":"heldout","cat":"language","text":"a Telugu family entertainer","gold":{"genres_include":["Family"],"languages":["Telugu"]}}
+{"id":32,"split":"dev","cat":"language","text":"Bollywood romance","gold":{"genres_include":["Romance"],"languages":["Hindi"]}}
+{"id":33,"split":"dev","cat":"language","text":"a Japanese anime series","gold":{"media_type":"tv","genres_include":["Animation"],"languages":["Japanese"]}}
+{"id":34,"split":"dev","cat":"platform","text":"what's good on Netflix","gold":{"platforms":["Netflix"]}}
+{"id":35,"split":"dev","cat":"platform","text":"a comedy series on Prime Video","gold":{"media_type":"tv","genres_include":["Comedy"],"platforms":["Prime Video"]}}
+{"id":36,"split":"dev","cat":"platform","text":"thriller on hotstar","gold":{"genres_include":["Thriller"],"platforms":["JioHotstar"]}}
+{"id":37,"split":"heldout","cat":"platform","text":"something on SonyLIV or Zee5","gold":{"platforms":["SonyLIV","Zee5"]}}
+{"id":38,"split":"heldout","cat":"platform","text":"a crime show on amazon","gold":{"media_type":"tv","genres_include":["Crime"],"platforms":["Prime Video"]}}
+{"id":39,"split":"dev","cat":"platform","text":"family movie on Disney+ Hotstar","gold":{"media_type":"movie","genres_include":["Family"],"platforms":["JioHotstar"]}}
+{"id":40,"split":"dev","cat":"rating","text":"highly rated crime series","gold":{"media_type":"tv","genres_include":["Crime"],"min_rating":7.5}}
+{"id":41,"split":"dev","cat":"rating","text":"a movie rated above 8","gold":{"media_type":"movie","min_rating":8}}
+{"id":42,"split":"heldout","cat":"rating","text":"critically acclaimed dramas","gold":{"genres_include":["Drama"],"min_rating":7.5}}
+{"id":43,"split":"dev","cat":"rating","text":"the best mystery shows","gold":{"media_type":"tv","genres_include":["Mystery"],"min_rating":7.5}}
+{"id":44,"split":"dev","cat":"combo","text":"something light and funny under 2 hours on Netflix","gold":{"genres_include":["Comedy"],"max_runtime":120,"platforms":["Netflix"]}}
+{"id":45,"split":"dev","cat":"combo","text":"a highly rated Hindi thriller series on Prime","gold":{"media_type":"tv","genres_include":["Thriller"],"min_rating":7.5,"languages":["Hindi"],"platforms":["Prime Video"]}}
+{"id":46,"split":"dev","cat":"combo","text":"90s Tamil romance movies under 150 minutes","gold":{"media_type":"movie","genres_include":["Romance"],"era_from":1990,"era_to":1999,"languages":["Tamil"],"max_runtime":150}}
+{"id":47,"split":"heldout","cat":"combo","text":"recent Korean thriller on Netflix, nothing gory","gold":{"genres_include":["Thriller"],"genres_exclude":["Horror"],"era_from":2023,"languages":["Korean"],"platforms":["Netflix"]}}
+{"id":48,"split":"heldout","cat":"combo","text":"3 animated family movies for kids","gold":{"media_type":"movie","genres_include":["Animation","Family"],"count":3}}
+{"id":49,"split":"dev","cat":"combo","text":"give me 2 sci-fi shows from after 2018","gold":{"media_type":"tv","genres_include":["Science Fiction"],"era_from":2018,"count":2}}
+{"id":50,"split":"dev","cat":"combo","text":"a war movie from the 2000s rated over 7","gold":{"media_type":"movie","genres_include":["War"],"era_from":2000,"era_to":2009,"min_rating":7}}
+{"id":51,"split":"dev","cat":"contradiction","text":"a short movie that is over 3 hours","gold":{"media_type":"movie","min_runtime":180}}
+{"id":52,"split":"dev","cat":"contradiction","text":"a funny horror movie","gold":{"media_type":"movie","genres_include":["Comedy","Horror"]}}
+{"id":53,"split":"heldout","cat":"contradiction","text":"an old movie from after 2020","gold":{"media_type":"movie","era_from":2020}}
+{"id":54,"split":"dev","cat":"contradiction","text":"a series but also a movie, I can't decide","gold":{"media_type":"any"}}
+{"id":55,"split":"dev","cat":"followup","text":"same but shorter, under 90 minutes","gold":{"max_runtime":90}}
+{"id":56,"split":"dev","cat":"followup","text":"make it Hindi instead","gold":{"languages":["Hindi"]}}
+{"id":57,"split":"heldout","cat":"followup","text":"only on Netflix please","gold":{"platforms":["Netflix"]}}
+{"id":58,"split":"heldout","cat":"followup","text":"something newer, after 2020","gold":{"era_from":2020}}
+{"id":59,"split":"dev","cat":"followup","text":"lighter, maybe a comedy","gold":{"genres_include":["Comedy"]}}
+{"id":60,"split":"dev","cat":"followup","text":"not Hollywood","gold":{"languages":["Hindi","Tamil","Telugu","Malayalam","Korean"]}}
+{"id":61,"split":"dev","cat":"vague","text":"a documentary about space","gold":{"genres_include":["Documentary"]}}
+{"id":62,"split":"heldout","cat":"vague","text":"a heist movie","gold":{"media_type":"movie","genres_include":["Crime"]}}
+{"id":63,"split":"dev","cat":"vague","text":"a binge-worthy mystery series","gold":{"media_type":"tv","genres_include":["Mystery"]}}
+{"id":64,"split":"heldout","cat":"vague","text":"something like a whodunit","gold":{"genres_include":["Mystery"]}}

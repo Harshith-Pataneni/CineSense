@@ -51,19 +51,22 @@ def cached_embeddings(catalog: pd.DataFrame, encoder: str, template: str) -> np.
     if path.exists():
         return np.load(path)
     t0 = time.perf_counter()
-    emb = embed_passages(encoder, render(catalog, template), progress=True)
+    emb = embed_passages(encoder, render(catalog, template), progress=False)
     EMB_CACHE.mkdir(parents=True, exist_ok=True)
     np.save(path, emb)
     print(f"  encoded {encoder}/{template} in {time.perf_counter() - t0:.0f}s")
     return emb
 
 
-def cmd_benchmark(encoders: list[str], templates: list[str]) -> None:
+def cmd_benchmark(encoders: list[str], templates: list[str], tfidf: bool = True) -> None:
+    """Results are merged into reports/encoder_benchmark.json keyed by (encoder, template)."""
     catalog = load_catalog()
     queries, relevant = bench.ground_truth(catalog)
     print(f"benchmark queries: {len(queries)} (titles with >= {bench.MIN_RECS} in-catalog TMDB recs)")
+    out_path = REPORTS_DIR / "encoder_benchmark.json"
+    previous = json.loads(out_path.read_text()) if out_path.exists() else []
     results = []
-    for tpl in templates:
+    for tpl in templates if tfidf else []:
         X, _ = tfidf_matrix(render(catalog, tpl))
         results.append({"encoder": "tfidf", "template": tpl, **bench.evaluate(X, catalog, queries, relevant)})
         print(results[-1])
@@ -73,8 +76,10 @@ def cmd_benchmark(encoders: list[str], templates: list[str]) -> None:
             results.append({"encoder": enc, "template": tpl, **bench.evaluate(emb, catalog, queries, relevant)})
             print(results[-1])
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    (REPORTS_DIR / "encoder_benchmark.json").write_text(json.dumps(results, indent=2))
-    df = pd.DataFrame(results).sort_values("recall@10", ascending=False)
+    done = {(r["encoder"], r["template"]) for r in results}
+    merged = [r for r in previous if (r["encoder"], r["template"]) not in done] + results
+    out_path.write_text(json.dumps(merged, indent=2))
+    df = pd.DataFrame(merged).sort_values("recall@10", ascending=False)
     print(df.to_markdown(index=False))
 
 
@@ -184,9 +189,10 @@ def main() -> None:
     p.add_argument("--template", default="T2")
     p.add_argument("--fusion-a", type=float, default=1.0)
     p.add_argument("--version", default="v1")
+    p.add_argument("--no-tfidf", action="store_true")
     a = p.parse_args()
     if a.command == "benchmark":
-        cmd_benchmark(a.encoders, a.templates)
+        cmd_benchmark(a.encoders, a.templates, tfidf=not a.no_tfidf)
     elif a.command == "fusion":
         cmd_fusion(a.encoder, a.template)
     elif a.command == "build":

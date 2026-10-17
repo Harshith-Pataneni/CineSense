@@ -192,7 +192,8 @@ class Engine:
         for m in fmasks.values():
             mask &= m
 
-        diagnostics = {"n_candidates": int(base.sum()), "n_after_filters": int(mask.sum())}
+        diagnostics = {"n_candidates": int(base.sum()), "n_after_filters": int(mask.sum()),
+                       "snapshot_date": self.config["snapshot_date"]}
         if unknown:
             diagnostics["unknown_keys"] = unknown[:20]
         if mask.sum() < k and fmasks:
@@ -270,6 +271,28 @@ class Engine:
         rest = [k for k in keys if k not in set(ranked)]
         return {"model_version": self.model_version, "keys": ranked + rest,
                 "scores": [round(float(s), 4) for s in r.scores] + [0.0] * len(rest)}
+
+    def taste(self, req: dict) -> dict:
+        """Compact taste summary for the agent: never raw history."""
+        sig, _, _ = self.parse_history((req.get("user") or {}).get("history") or [], time.time())
+        pos = sig.base_w > 0
+        counts: dict[str, float] = {}
+        for row, w in zip(sig.rows[pos], sig.weights[pos]):
+            for g in self.index.iloc[int(row)]["genres"]:
+                counts[g] = counts.get(g, 0.0) + float(w)
+        top = [g for g, _ in sorted(counts.items(), key=lambda kv: -kv[1])[:6]]
+        order = np.argsort(-sig.ts[pos], kind="stable")[:5]
+        recent = [{"key": self.index.at[int(r), "key"], "title": self.index.at[int(r), "title"]}
+                  for r in sig.rows[pos][order]]
+        langs: dict[str, int] = {}
+        for row in sig.rows[pos]:
+            lang = self.language[int(row)]
+            langs[lang] = langs.get(lang, 0) + 1
+        return {
+            "n_positive": int(pos.sum()), "n_negative": int((sig.base_w < 0).sum()),
+            "top_genres": top, "top_languages": [l for l, _ in sorted(langs.items(), key=lambda kv: -kv[1])[:3]],
+            "recent_likes": recent,
+        }
 
     def version_info(self) -> dict:
         def sha(p: Path) -> str | None:

@@ -7,7 +7,7 @@ const FALLBACK_POSTER = 'https://images.unsplash.com/photo-1489599849927-2ee91ce
 const platforms = [
   { id: 8, name: 'Netflix', color: '#e50914' },
   { id: 119, name: 'Prime Video', color: '#00a8e1' },
-  { id: 122, name: 'Hotstar', color: '#2264d1' },
+  { id: 122, name: 'JioHotstar', color: '#2264d1' },
   { id: 237, name: 'SonyLIV', color: '#00b4d8' },
   { id: 232, name: 'Zee5', color: '#9333ea' }
 ];
@@ -243,7 +243,8 @@ async function fetchMoviesForPlatform(platformId, pageLimit = 3) {
   if (movieCache.has(cacheKey)) return { platformId, results: movieCache.get(cacheKey) };
 
   const genreParam = genreIds ? `&with_genres=${genreIds}` : '';
-  const providers = platformId === 122 ? [122, 315] : [platformId];
+  // Hotstar is JioHotstar (2336) in India; 122/315 are legacy ids with a few stragglers.
+  const providers = platformId === 122 ? [2336, 122, 315] : [platformId];
 
   const fetchPromises = [];
   for (const prov of providers) {
@@ -283,9 +284,45 @@ const sortComparators = {
   popularity: (a, b) => (b.popularity || 0) - (a.popularity || 0)
 };
 
+// ─── SORT BY FOR YOU (recommender /rank over the loaded candidates) ───
+let forYouOrder = null;      // Map key -> rank
+let forYouKeySet = '';
+
+async function ensureForYouOrder() {
+  const R = window.CineSenseReco;
+  const keys = [...new Set(currentPlatformResults.flatMap(p => p.results.map(m => `movie:${m.id}`)))];
+  const sig = keys.join(',');
+  if (forYouOrder && sig === forYouKeySet) return true;
+  try {
+    const res = await R.rank(keys);
+    forYouOrder = new Map(res.keys.map((k, i) => [k, i]));
+    forYouKeySet = sig;
+    if (res.degraded) showToast('Personal ranking unavailable — showing default order');
+    return true;
+  } catch (e) {
+    showToast('Personal ranking unavailable right now');
+    return false;
+  }
+}
+
+function announceUiState() {
+  window.dispatchEvent(new Event('cinesense:ui-state'));
+}
+
 function applyFiltersAndSort() {
+  if (sortSelect?.value === 'foryou' && window.CineSenseReco) {
+    ensureForYouOrder().then(() => renderSorted());
+    return;
+  }
+  renderSorted();
+}
+
+function renderSorted() {
   const query = movieSearchInput?.value.trim().toLowerCase() || '';
-  const comparator = sortComparators[sortSelect?.value] || sortComparators.popularity;
+  const forYou = sortSelect?.value === 'foryou' && forYouOrder;
+  const comparator = forYou
+    ? (a, b) => (forYouOrder.get(`movie:${a.id}`) ?? 1e9) - (forYouOrder.get(`movie:${b.id}`) ?? 1e9)
+    : (sortComparators[sortSelect?.value] || sortComparators.popularity);
 
   const filtered = currentPlatformResults.map(({ platformId, results }) => {
     const matched = query ? results.filter(m => (m.title || '').toLowerCase().includes(query)) : results;
@@ -293,6 +330,7 @@ function applyFiltersAndSort() {
   });
 
   renderPlatformResults(filtered);
+  announceUiState();
 }
 
 // ─── SHOW RESULTS (LIST VIEW) ───
@@ -845,3 +883,77 @@ document.addEventListener('click', (e) => {
 fetchGenres();
 renderPlatforms();
 updateBadges();
+
+// ─── PAGE ADAPTER FOR THE AGENT (public/shared/ui-actions.js) ───
+const genresLoaded = new Promise((resolve) => {
+  const check = () => (genres.length ? resolve() : setTimeout(check, 100));
+  check();
+  setTimeout(resolve, 5000);
+});
+
+function genreIdsForNames(names) {
+  const ids = new Set();
+  for (const name of names || []) {
+    const parts = [name, ...String(name).split(' & ')];
+    for (const g of genres) if (parts.some(p => p.toLowerCase() === g.name.toLowerCase())) ids.add(g.id);
+    // Movie/TV vocabularies differ: "Science Fiction"/"Fantasy" <-> "Sci-Fi & Fantasy", "War" <-> "War & Politics".
+    for (const g of genres) {
+      const gn = g.name.toLowerCase();
+      const n = String(name).toLowerCase();
+      if ((n === 'science fiction' || n === 'fantasy') && gn === 'sci-fi & fantasy') ids.add(g.id);
+      if (n === 'sci-fi & fantasy' && (gn === 'science fiction' || gn === 'fantasy')) ids.add(g.id);
+      if ((n === 'action' || n === 'adventure') && gn === 'action & adventure') ids.add(g.id);
+      if (n === 'war' && gn === 'war & politics') ids.add(g.id);
+      if (n === 'war & politics' && gn === 'war') ids.add(g.id);
+    }
+  }
+  return [...ids];
+}
+
+window.CineSenseUI = {
+  page: 'movies',
+  ready: true,
+  async applyFilters(filters = {}) {
+    await genresLoaded;
+    const R = window.CineSenseReco;
+    const notSupported = [];
+    selectedGenres.clear();
+    genreIdsForNames(filters.genres_include).forEach(id => selectedGenres.add(id));
+    selectedPlatforms.clear();
+    const plats = (filters.platforms || []).map(k => R.PLATFORM_KEY_TO_ID[k]).filter(Boolean);
+    (plats.length ? plats : platforms.map(p => p.id)).forEach(id => selectedPlatforms.add(id));
+    if (filters.min_rating != null && sortSelect) sortSelect.value = 'rating';
+    else if (sortSelect && R.token()) sortSelect.value = 'foryou';
+    for (const k of ['genres_exclude', 'max_runtime', 'year_from', 'year_to', 'languages']) if (filters[k] != null) notSupported.push(k);
+    renderGenres();
+    renderPlatforms();
+    updateBadges();
+    await showResults();
+    return {
+      applied: { genres: genres.filter(g => selectedGenres.has(g.id)).map(g => g.name), platforms: [...selectedPlatforms].map(id => R.PLATFORM_ID_TO_KEY[id]) },
+      ...(notSupported.length ? { not_shown_in_page_controls: notSupported } : {}),
+    };
+  },
+  async openDetail(key) {
+    const [kType, kId] = key.split(':');
+    const id = Number(kId);
+    let item = movieLookup.get(id);
+    if (!item || kType !== 'movie') {
+      const t = await window.CineSenseReco.title(key);
+      const date = t.year ? `${t.year}-01-01` : '';
+      item = { id, title: t.title, poster_path: t.poster_path, vote_average: t.rating, vote_count: t.votes,
+        overview: t.overview, release_date: date, genre_ids: [], popularity: 0,
+        platformId: window.CineSenseReco.PLATFORM_KEY_TO_ID[(t.platforms || [])[0]] || platforms[0].id };
+    }
+    await openDetailModal(item);
+    return { opened: key };
+  },
+  getState() {
+    return {
+      filters: { genres: genres.filter(g => selectedGenres.has(g.id)).map(g => g.name),
+        platforms: [...selectedPlatforms].map(id => window.CineSenseReco.PLATFORM_ID_TO_KEY[id]), sort: sortSelect?.value },
+      visible_keys: currentPlatformResults.flatMap(p => p.results.slice(0, 5).map(m => `movie:${m.id}`)).slice(0, 20),
+    };
+  },
+};
+window.dispatchEvent(new Event('cinesense:ui-ready'));

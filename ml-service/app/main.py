@@ -18,7 +18,7 @@ import pandas as pd
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
-from app.schemas import RankRequest, RankResponse, RecommendRequest, RecommendResponse, SearchRequest
+from app.schemas import RankRequest, RankResponse, RecommendRequest, RecommendResponse, SearchRequest, TasteRequest
 from cinesense_rec.config import ARTIFACTS_DIR, ML_ROOT
 from cinesense_rec.scoring.engine import Engine
 
@@ -98,6 +98,11 @@ async def search(req: SearchRequest):
 @app.post("/v1/rank", response_model=RankResponse, dependencies=[Depends(require_secret)])
 async def rank(req: RankRequest):
     return await run_in_threadpool(engine().rank_keys, req.model_dump(exclude_none=True))
+
+
+@app.post("/v1/taste", dependencies=[Depends(require_secret)])
+async def taste(req: TasteRequest):
+    return await run_in_threadpool(engine().taste, req.model_dump(exclude_none=True))
 
 
 @app.get("/v1/similar/{media_type}/{tmdb_id}", response_model=RecommendResponse,

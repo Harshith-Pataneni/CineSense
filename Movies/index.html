@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Movies Decider - Find What To Watch</title>
   <link rel="stylesheet" href="movies.css" />
+  <link rel="stylesheet" href="../public/shared/chat.css" />
 </head>
 <body>
   <script>
@@ -88,6 +89,7 @@
 
       <div class="sort-and-view">
         <select id="sortSelect" class="sort-select">
+          <option value="foryou">Sort: For You ✨</option>
           <option value="popularity">Sort: Most Popular</option>
           <option value="rating">Sort: Highest Rated</option>
           <option value="newest">Sort: Newest First</option>
@@ -150,6 +152,8 @@
   <div id="toastNotification" class="toast"></div>
 
   <script src="../public/user-adapter.js"></script>
+  <script src="../public/shared/reco.js"></script>
   <script src="script.js"></script>
+  <script type="module" src="../public/shared/chat-widget.js"></script>
 </body>
 </html>
