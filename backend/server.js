@@ -64,10 +64,9 @@ function makeAgentRunner() {
 }
 
 function start() {
-  mongoose.connect(process.env.MONGO_URI, {
-    tls: true,
-    tlsAllowInvalidCertificates: true,
-  })
+  // Atlas needs TLS; the local docker-compose Mongo does not (MONGO_TLS=false).
+  const tls = process.env.MONGO_TLS !== 'false';
+  mongoose.connect(process.env.MONGO_URI, tls ? { tls: true, tlsAllowInvalidCertificates: true } : {})
   .then(() => console.log('MongoDB connected'))
   .catch(err => console.log(err));
 

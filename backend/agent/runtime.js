@@ -4,6 +4,7 @@
 const ml = require('../services/mlClient');
 const { loadHistory } = require('../services/history');
 const { createProvider } = require('./providers');
+const budget = require('./budget');
 
 const STATE_TOOLS = {
   add_to_interested: { event: 'interested', label: 'Add to Interested' },
@@ -87,6 +88,7 @@ async function buildDeps({ userId, ui, confirm, uiState, signal, emit, provider 
     uiState,
     signal,
     emit,
+    budget: budget.forUser(userId),
   };
 }
 

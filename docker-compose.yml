@@ -1,0 +1,58 @@
+# Local stack: MongoDB + ML service + gateway + static frontend.
+#   cp backend/.env.example backend/.env   (fill in secrets)
+#   docker compose up --build
+# Frontend: http://localhost:8080/Login/login.html   Gateway: http://localhost:5000
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      retries: 10
+
+  ml:
+    build: ./ml-service
+    restart: unless-stopped
+    environment:
+      ML_SHARED_SECRET: ${ML_SHARED_SECRET:-dev-shared-secret}
+      ARTIFACT_VERSION: ${ARTIFACT_VERSION:-v1}
+    volumes:
+      - ./ml-service/artifacts:/app/artifacts:ro
+    ports:
+      - "8000:8000"
+
+  gateway:
+    build: ./backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/cinesense}
+      MONGO_TLS: ${MONGO_TLS:-false}
+      ML_URL: http://ml:8000
+      ML_SHARED_SECRET: ${ML_SHARED_SECRET:-dev-shared-secret}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      ml:
+        condition: service_started
+    ports:
+      - "5000:5000"
+
+  frontend:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./Login:/usr/share/nginx/html/Login:ro
+      - ./Main:/usr/share/nginx/html/Main:ro
+      - ./Movies:/usr/share/nginx/html/Movies:ro
+      - ./Series:/usr/share/nginx/html/Series:ro
+      - ./public:/usr/share/nginx/html/public:ro
+      - ./index.html:/usr/share/nginx/html/index.html:ro
+    ports:
+      - "8080:80"
+
+volumes:
+  mongo-data:

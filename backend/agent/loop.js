@@ -71,6 +71,14 @@ async function runTurn(session, userText, deps) {
     emit({ type: 'text', delta: text });
   });
 
+  // Out of daily LLM budget: answer in basic mode without calling the model.
+  if (deps.budget && deps.budget.exceeded()) {
+    const fb = await runFallbackTurn(userText, ctx, emit);
+    trace.fallback = { reason: 'daily LLM budget exceeded' };
+    session.recordTurn([...newMessages, { role: 'assistant', text: fb.text }], turn.surfaced);
+    return { text: fb.text, trace: finishTrace(trace, started, turn), fallback: true };
+  }
+
   try {
     for (let step = 0; step < limits.maxSteps; step++) {
       const remaining = limits.wallClockMs - (Date.now() - started);
@@ -143,6 +151,7 @@ async function runTurn(session, userText, deps) {
     newMessages.push({ role: 'assistant', text: finalText });
   }
   trace.grounding_violations.push(...filter.violations);
+  if (deps.budget) deps.budget.add(trace.tokens.input + trace.tokens.output);
   session.recordTurn(newMessages, turn.surfaced);
   return { text: finalText, trace: finishTrace(trace, started, turn), fallback: false };
 }

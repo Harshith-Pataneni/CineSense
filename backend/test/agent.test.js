@@ -182,3 +182,14 @@ test('session compacts old turns into a summary', async () => {
   assert.ok(!s.messages.some(m => m.text === 'question 0'));
   assert.ok(s.messages.some(m => m.text === 'question 12'));
 });
+
+test('daily budget exceeded -> basic mode without calling the LLM', async () => {
+  const { forUser } = require('../agent/budget');
+  const b = forUser('budget-user', 10);
+  b.add(50);
+  const d = deps([{ text: 'should not be used' }], { budget: b });
+  const out = await runTurn(new Session({ userId: 'u1' }), 'funny movies', d);
+  assert.ok(out.fallback);
+  assert.strictEqual(d.provider.calls.length, 0);
+  assert.match(out.trace.fallback.reason, /budget/);
+});

@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main, recomm]
+  pull_request:
+
+jobs:
+  ml:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ml-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt ruff
+      - name: Lint
+        run: ruff check cinesense_rec app scripts tests --select E9,F63,F7,F82
+      - name: Unit, harness and model smoke tests (synthetic data; service contract tests skip without artifacts)
+        run: python -m pytest -q
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Syntax check (gateway, agent, frontend)
+        run: |
+          for f in $(git ls-files '*.js' | grep -v node_modules | grep -v '^public/shared/'); do node --check "../$f" 2>/dev/null || node --check "$f"; done
+      - name: Unit + WebSocket integration + agent tests
+        run: npm test
+      - name: Extractor eval (rule-based baseline, deterministic)
+        run: node ../evals/run_extractor.js
+
+  images:
+    runs-on: ubuntu-latest
+    needs: [ml, backend]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t cinesense-gateway ./backend
+      - run: docker build -t cinesense-ml ./ml-service

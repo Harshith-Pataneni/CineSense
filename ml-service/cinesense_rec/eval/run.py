@@ -33,14 +33,23 @@ def registry() -> dict:
     return reg
 
 
+def _index(version: str) -> pd.DataFrame:
+    """Artifact item index; before Stage 2 artifacts exist, the catalog (same row order)."""
+    path = ARTIFACTS_DIR / version / "item_index.parquet"
+    if path.exists():
+        return pd.read_parquet(path)
+    from cinesense_rec.config import PROCESSED_DIR
+    return pd.read_parquet(PROCESSED_DIR / "catalog.parquet")
+
+
 def eval_universe_keys(version: str = "v1") -> list[str]:
-    index = pd.read_parquet(ARTIFACTS_DIR / version / "item_index.parquet")
+    index = _index(version)
     return index.loc[index["in_eval_universe"], "key"].tolist()
 
 
 def build_split(version: str = "v1") -> dict:
     from cinesense_rec.data import movielens
-    index = pd.read_parquet(ARTIFACTS_DIR / version / "item_index.parquet")
+    index = _index(version)
     ev = index[index["in_eval_universe"]]
     mapping = dict(zip(ev["movielens_id"].astype(int), ev["key"]))
     split, meta = make_split(movielens.load_ratings(), mapping)
