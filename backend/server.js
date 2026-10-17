@@ -8,6 +8,7 @@ const authRoutes = require('./routes/auth.routes');
 const tmdbRoutes = require('./routes/tmdb.routes');
 const userDataRoutes = require('./routes/userData.routes');
 const interactionsRoutes = require('./routes/interactions.routes');
+const recommendationsRoutes = require('./routes/recommendations.routes');
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use('/auth', authRoutes);
 app.use('/api', tmdbRoutes);
 app.use('/api/user', userDataRoutes);
 app.use('/api/interactions', interactionsRoutes);
+app.use('/api/recommendations', recommendationsRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

@@ -1,0 +1,53 @@
+# Hybrid scoring configuration (Stage 5). Versioned: bump model_version when changed.
+# Features are percentile-ranked within the candidate set before weighting.
+model_version: hybrid-v1-untuned
+
+prior:            # Bayesian average for TMDB ratings (serving only). From scripts/eda.py.
+  C: 6.4836
+  m: 283
+
+presets:
+  personalized:   # history >= 5 positives
+    tt: 0.40
+    content: 0.25
+    mood: 0.0
+    quality: 0.15
+    popularity: 0.10
+    recency: 0.05
+    genre: 0.05
+  cold_start:     # 1-4 positives (or none)
+    tt: 0.0
+    content: 0.40
+    mood: 0.0
+    quality: 0.30
+    popularity: 0.25
+    recency: 0.05
+    genre: 0.0
+  mood:           # mood text present
+    tt: 0.15
+    content: 0.10
+    mood: 0.50
+    quality: 0.15
+    popularity: 0.10
+    recency: 0.0
+    genre: 0.0
+  similar:        # "more like this"
+    tt: 0.35
+    content: 0.45
+    mood: 0.0
+    quality: 0.15
+    popularity: 0.05
+    recency: 0.0
+    genre: 0.0
+
+mmr_lambda: 0.7
+genre_cap: 3
+retrieve_k: 300
+prior_k: 200
+min_history_tt: 5
+half_life_days: 90
+recency_half_life_years: 8
+rocchio_gamma: 0.5
+decider_top: 50
+decider_temperature: 0.2
+mix_media: true

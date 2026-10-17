@@ -83,3 +83,17 @@ def test_concurrency_is_bounded(tmp_path):
 
     asyncio.run(go())
     assert state["peak"] <= 3
+
+
+def test_404_is_cached_as_tombstone(tmp_path):
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        return httpx.Response(404)
+
+    async def go():
+        async with make_client(tmp_path, handler) as c:
+            return await c.get("/movie/1", cache_name="movie/1.json"), await c.get("/movie/1", cache_name="movie/1.json")
+
+    assert asyncio.run(go()) == (None, None) and len(calls) == 1

@@ -15,4 +15,17 @@ const verifyToken = (req, res, next) => {
   }
 };
 
-module.exports = { verifyToken };
+// Attaches req.user when a valid token is present; guests pass through.
+const optionalToken = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    try {
+      req.user = jwt.verify(authHeader.substring(7), process.env.JWT_SECRET);
+    } catch (error) {
+      // invalid or guest token: treat as guest
+    }
+  }
+  next();
+};
+
+module.exports = { verifyToken, optionalToken };
