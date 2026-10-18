@@ -193,3 +193,25 @@ test('daily budget exceeded -> basic mode without calling the LLM', async () => 
   assert.strictEqual(d.provider.calls.length, 0);
   assert.match(out.trace.fallback.reason, /budget/);
 });
+
+test('LLM failure mid-turn after a search shows the results in basic mode, not an error', async () => {
+  const d = deps([{ toolCalls: [{ name: 'search_titles', args: { vibe_text: 'comedy' } }] }, { throw: 'HTTP 429' }]);
+  const out = await runTurn(new Session({ userId: 'u1' }), 'a comedy', d);
+  assert.ok(out.fallback);
+  assert.match(out.text, /basic mode/);
+  assert.ok(d.ui.actions.some(a => a.name === 'surface_recommendation_card'));
+  assert.doesNotMatch(out.text, /went wrong/);
+});
+
+test('titles shown in an earlier turn stay grounded for follow-ups', async () => {
+  const s = new Session({ userId: 'u1' });
+  await runTurn(s, 'a comedy', deps([
+    { toolCalls: [{ name: 'search_titles', args: { vibe_text: 'comedy' } }] },
+    { toolCalls: [{ name: 'surface_recommendation_card', args: { key: 'movie:1' } }] },
+    { text: 'Try **Laugh Riot**.' },
+  ]));
+  const d = deps([{ toolCalls: [{ name: 'open_title_detail', args: { key: 'movie:1' } }] }, { text: 'Opening **Laugh Riot**.' }]);
+  const out = await runTurn(s, 'open that one', d);
+  assert.deepStrictEqual(d.ui.actions.map(a => a.name), ['open_title_detail']);
+  assert.strictEqual(out.trace.grounding_violations.length, 0);
+});

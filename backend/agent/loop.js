@@ -51,6 +51,13 @@ async function runTurn(session, userText, deps) {
   const emit = deps.emit || (() => {});
   const started = Date.now();
   const turn = { retrieved: new Map(), surfaced: [], lastResults: [], lastConstraints: null };
+  // Titles that tools returned earlier in this conversation stay grounded, so follow-ups
+  // like "open that one" or "add Up to my list" work without a fresh search.
+  for (const m of session.contextMessages()) {
+    if (m.role !== 'tool' || !m.result) continue;
+    if (m.result.shown && m.result.title) turn.retrieved.set(m.result.shown, m.result.title);
+    for (const r of m.result.results || []) if (r.key && r.title) turn.retrieved.set(r.key, r.title);
+  }
   const trace = { prompt_version: PROMPT_VERSION, steps: [], tool_calls: [], grounding_violations: [], tokens: { input: 0, output: 0 }, provider: deps.provider.name };
   const rejected = session.applyRejections(userText, (k) => {
     const m = session.messages.find(x => x.role === 'tool' && x.result && x.result.shown === k);
@@ -93,13 +100,25 @@ async function runTurn(session, userText, deps) {
       } catch (err) {
         if (err.name === 'AbortError') throw err;
         if (err instanceof LLMUnavailable || /timed out/.test(err.message)) {
-          if (step === 0) {
-            // LLM down before anything happened: rule-based basic mode.
-            const fb = await runFallbackTurn(userText, ctx, emit);
-            trace.fallback = { reason: err.message };
-            session.recordTurn([...newMessages, { role: 'assistant', text: fb.text }], turn.surfaced);
-            return { text: fb.text, trace: finishTrace(trace, started, turn), fallback: true };
+          trace.fallback = { reason: err.message, step };
+          filter.end();
+          let text;
+          if (step > 0 && turn.lastResults.length) {
+            // LLM failed mid-turn but the search already ran: show what we found.
+            const picks = turn.surfaced.length ? [] : turn.lastResults.slice(0, 3);
+            for (const it of picks) {
+              turn.surfaced.push(it.key);
+              await ctx.ui.dispatch('surface_recommendation_card', { key: it.key, reason: '', item: it }, { awaitResult: false });
+            }
+            const shown = turn.lastResults.filter(i => turn.surfaced.includes(i.key));
+            text = `(I'm in basic mode right now.) Here's what I found: ${shown.map(i => `**${i.title}**`).join(', ')}.`;
+            emit({ type: 'text', delta: (finalText ? ' ' : '') + text });
+            text = finalText ? `${finalText} ${text}` : text;
+          } else {
+            text = (await runFallbackTurn(userText, ctx, emit)).text;
           }
+          session.recordTurn([...newMessages, { role: 'assistant', text }], turn.surfaced);
+          return { text, trace: finishTrace(trace, started, turn), fallback: true };
         }
         throw err;
       }

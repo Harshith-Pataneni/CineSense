@@ -35,6 +35,22 @@ QUALITY_REASON_MIN = 7.5
 MOOD_REASON_MIN_PCT = 0.8
 
 
+def project_query(dense_q: np.ndarray, text: str, config: dict, lex_model, total_dim: int) -> np.ndarray:
+    """Map a query into the item space exactly as items were built:
+    [sqrt(a) * dense ; sqrt(1 - a) * lexical] (+ zeros for any structured block)."""
+    parts = [dense_q.astype(np.float32)]
+    a = config.get("lexical_a", 1.0)
+    if a < 1.0 and lex_model is not None:
+        parts = [np.sqrt(a) * parts[0], np.sqrt(1.0 - a) * lex_model.transform([text])[0]]
+    q = np.concatenate(parts)
+    s = config.get("structured_fusion_a", 1.0)
+    if s < 1.0:
+        q = np.sqrt(s) * q
+    if q.shape[0] < total_dim:
+        q = np.concatenate([q, np.zeros(total_dim - q.shape[0], np.float32)])
+    return q.astype(np.float32)
+
+
 class Engine:
     def __init__(self, artifacts_dir: Path, scoring_yaml: Path, encoder_fn=None):
         t0 = time.perf_counter()
@@ -70,6 +86,10 @@ class Engine:
         )
         self._build_masks(G, vocab)
         self._encoder_fn = encoder_fn
+        self.lex_model = None
+        if self.config.get("lexical_a", 1.0) < 1.0:
+            import joblib
+            self.lex_model = joblib.load(artifacts_dir / "lexical.joblib")
         self._query_cache: OrderedDict[str, np.ndarray] = OrderedDict()
         self.load_seconds = time.perf_counter() - t0
 
@@ -133,8 +153,7 @@ class Engine:
             vec = embed_queries(self.config["encoder"], [text])[0]
         else:
             vec = self._encoder_fn(text)
-        if self.config.get("structured_fusion_a", 1.0) < 1.0:
-            vec = vec * np.sqrt(self.config["structured_fusion_a"])
+        vec = project_query(vec, text, self.config, self.lex_model, self.E.shape[1])
         self._query_cache[key] = vec
         if len(self._query_cache) > 1000:
             self._query_cache.popitem(last=False)

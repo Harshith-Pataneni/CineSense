@@ -2,7 +2,16 @@
 // Model is configurable (GEMINI_MODEL) because names change; check the current docs.
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const DEFAULT_MODEL = 'gemini-3.5-flash';
+const DEFAULT_MODEL = 'gemini-3.8-flash';
+// Free-tier quotas are per model (e.g. 20 requests/day), so on a 429 we move down this list.
+const DEFAULT_FALLBACKS = 'gemini-3.5-flash,gemini-3.1-flash-lite';
+// Shared across provider instances: model -> epoch ms until which it is out of quota.
+const exhaustedUntil = new Map();
+
+function retryDelayMs(text) {
+  const m = /"retryDelay"s*:s*"(d+(?:.d+)?)s"/.exec(text);
+  return m ? Math.ceil(Number(m[1]) * 1000) : 60_000;
+}
 
 // Gemini accepts an OpenAPI subset: strip keywords it rejects.
 function toGeminiSchema(schema) {
@@ -41,9 +50,15 @@ function toContents(messages) {
 }
 
 class GeminiProvider {
-  constructor({ apiKey = process.env.GEMINI_API_KEY, model = process.env.GEMINI_MODEL || DEFAULT_MODEL, fetchImpl = fetch } = {}) {
+  constructor({ apiKey = process.env.GEMINI_API_KEY, model = process.env.GEMINI_MODEL || DEFAULT_MODEL, fetchImpl = fetch,
+    thinkingBudget = Number(process.env.GEMINI_THINKING_BUDGET || 0),
+    fallbacks = (process.env.GEMINI_FALLBACK_MODELS ?? DEFAULT_FALLBACKS) } = {}) {
     this.apiKey = apiKey;
     this.model = model;
+    this.models = [model, ...String(fallbacks).split(',').map(x => x.trim()).filter(x => x && x !== model)];
+    // Thinking tokens count against maxOutputTokens on Gemini; budget them separately so they
+    // can never starve the visible reply (observed: 286 of 300 tokens spent on thoughts).
+    this.thinkingBudget = thinkingBudget;
     this.fetch = fetchImpl;
     this.name = `gemini:${model}`;
   }
@@ -53,7 +68,11 @@ class GeminiProvider {
     if (!this.apiKey) throw new LLMUnavailable('GEMINI_API_KEY not set', { retryable: false });
     const body = {
       contents: toContents(messages),
-      generationConfig: { temperature, maxOutputTokens: maxTokens },
+      generationConfig: {
+        temperature,
+        maxOutputTokens: maxTokens + this.thinkingBudget,
+        thinkingConfig: { thinkingBudget: this.thinkingBudget },
+      },
     };
     if (system) body.systemInstruction = { parts: [{ text: system }] };
     if (tools.length) {
@@ -66,29 +85,41 @@ class GeminiProvider {
     }
     const method = stream ? 'streamGenerateContent?alt=sse' : 'generateContent';
     let res;
-    try {
-      res = await this.fetch(`${BASE}/models/${this.model}:${method}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
-        body: JSON.stringify(body),
-        signal,
-      });
-    } catch (err) {
-      if (err.name === 'AbortError') throw err;
-      throw new LLMUnavailable(`Gemini unreachable: ${err.message}`);
-    }
-    if (!res.ok) {
+    let lastError = null;
+    const now = Date.now();
+    const candidates = this.models.filter(m => !(exhaustedUntil.get(m) > now));
+    for (const model of candidates) {
+      try {
+        res = await this.fetch(`${BASE}/models/${model}:${method}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
+          body: JSON.stringify(body),
+          signal,
+        });
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+        throw new LLMUnavailable(`Gemini unreachable: ${err.message}`);
+      }
+      if (res.ok) {
+        this.lastModel = model;
+        break;
+      }
       const text = await res.text();
-      throw new LLMUnavailable(`Gemini HTTP ${res.status}: ${text.slice(0, 300)}`, {
+      lastError = new LLMUnavailable(`Gemini ${model} HTTP ${res.status}: ${text.slice(0, 300)}`, {
         status: res.status, retryable: res.status === 429 || res.status >= 500,
       });
+      if (res.status !== 429) throw lastError;
+      exhaustedUntil.set(model, Date.now() + retryDelayMs(text));  // out of quota: try the next model
+      res = null;
     }
+    if (!res) throw lastError || new LLMUnavailable('all Gemini models are out of quota', { status: 429 });
     const result = { text: '', toolCalls: [], finishReason: null, usage: { input: 0, output: 0 } };
     const absorb = (chunk) => {
       const cand = (chunk.candidates || [])[0];
       if (chunk.usageMetadata) {
         result.usage.input = chunk.usageMetadata.promptTokenCount || result.usage.input;
-        result.usage.output = chunk.usageMetadata.candidatesTokenCount || result.usage.output;
+        const um = chunk.usageMetadata;
+        result.usage.output = (um.candidatesTokenCount || 0) + (um.thoughtsTokenCount || 0) || result.usage.output;
       }
       if (!cand) return;
       if (cand.finishReason) result.finishReason = cand.finishReason;

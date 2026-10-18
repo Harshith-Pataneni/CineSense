@@ -95,14 +95,48 @@ def cmd_fusion(encoder: str, template: str) -> None:
     (REPORTS_DIR / "fusion_sweep.json").write_text(json.dumps(rows, indent=2))
 
 
-def cmd_build(encoder: str, template: str, version: str, fusion_a: float) -> None:
+def cached_lexical(catalog: pd.DataFrame, template: str) -> np.ndarray:
+    from cinesense_rec.features.lexical import lexical_dense
+    path = EMB_CACHE / f"lsa256_{template}_{catalog_hash(catalog)}.npy"
+    if path.exists():
+        return np.load(path)
+    Z = lexical_dense(render(catalog, template))
+    EMB_CACHE.mkdir(parents=True, exist_ok=True)
+    np.save(path, Z)
+    return Z
+
+
+def cmd_lexfusion(encoder: str, template: str) -> None:
+    """Dense encoder + LSA(TF-IDF) fused: sim = a * dense + (1 - a) * lexical."""
+    catalog = load_catalog()
+    queries, relevant = bench.ground_truth(catalog)
+    dense = cached_embeddings(catalog, encoder, template)
+    lex = cached_lexical(catalog, template)
+    rows = []
+    for a in (1.0, 0.8, 0.6, 0.5, 0.4, 0.2, 0.0):
+        rows.append({"encoder": encoder, "template": template, "a_dense": a,
+                     **bench.evaluate(fuse(dense, lex, a), catalog, queries, relevant)})
+        print(rows[-1])
+    (REPORTS_DIR / f"lexfusion_{encoder}_{template}.json").write_text(json.dumps(rows, indent=2))
+
+
+def cmd_build(encoder: str, template: str, version: str, fusion_a: float, lex_a: float = 1.0) -> None:
     catalog = load_catalog()
     emb = cached_embeddings(catalog, encoder, template)
+    out = ARTIFACTS_DIR / version
+    out.mkdir(parents=True, exist_ok=True)
+    if lex_a < 1.0:
+        # Dense + lexical: sim = lex_a * dense + (1 - lex_a) * LSA(TF-IDF). The fitted
+        # lexical model is saved so query text can be projected the same way.
+        import joblib
+        from cinesense_rec.features.lexical import LexicalModel
+        lm = LexicalModel()
+        lex = lm.fit_transform(render(catalog, template))
+        joblib.dump(lm, out / "lexical.joblib")
+        emb = fuse(emb, lex, lex_a)
     if fusion_a < 1.0:
         emb = fuse(emb, structured_matrix(catalog), fusion_a)
         emb /= np.linalg.norm(emb, axis=1, keepdims=True)
-    out = ARTIFACTS_DIR / version
-    out.mkdir(parents=True, exist_ok=True)
     np.save(out / "content_emb.npy", emb.astype(np.float32))
     index_cols = [
         "key", "media_type", "tmdb_id", "title", "year", "original_language", "overview", "genres",
@@ -120,6 +154,7 @@ def cmd_build(encoder: str, template: str, version: str, fusion_a: float) -> Non
         "query_prefix": spec.query_prefix, "passage_prefix": spec.passage_prefix,
         "template": template, "max_seq_length": MAX_SEQ_LEN,
         "structured_fusion_a": fusion_a,
+        "lexical_a": lex_a, "dense_dim": 384, "lexical_dim": 256 if lex_a < 1.0 else 0,
         "dim": int(emb.shape[1]), "rows": int(emb.shape[0]), "normalized": True,
         "catalog_hash": catalog_hash(catalog),
         "snapshot_date": str(catalog["snapshot_date"].iloc[0]),
@@ -149,11 +184,13 @@ def cmd_inspect(version: str) -> None:
     stream = index["in_streaming_catalog"].to_numpy()
     if config["structured_fusion_a"] < 1.0:
         lines.append("_(fused embeddings: mood queries use the text block only)_")
-    d_text = 384
-    q = embed_queries(config["encoder"], MOODS)
-    for mood, qv in zip(MOODS, q):
-        if config["structured_fusion_a"] < 1.0:
-            qv = np.concatenate([qv, np.zeros(emb.shape[1] - d_text, np.float32)])
+    from cinesense_rec.scoring.engine import project_query
+    lex_model = None
+    if config.get("lexical_a", 1.0) < 1.0:
+        import joblib
+        lex_model = joblib.load(out / "lexical.joblib")
+    for mood in MOODS:
+        qv = project_query(embed_queries(config["encoder"], [mood])[0], mood, config, lex_model, emb.shape[1])
         idx, _ = topk(qv, emb, 6, mask=stream)
         lines.append(f"- *{mood}* → " + "; ".join(f"{index.at[j, 'title']} ({index.at[j, 'year']})" for j in idx))
     text = "\n".join(lines)
@@ -182,12 +219,13 @@ def cmd_inspect(version: str) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("command", choices=["benchmark", "fusion", "build", "inspect"])
+    p.add_argument("command", choices=["benchmark", "fusion", "lexfusion", "build", "inspect"])
     p.add_argument("--encoders", nargs="+", default=list(ENCODERS))
     p.add_argument("--templates", nargs="+", default=list(TEMPLATES))
     p.add_argument("--encoder", default="minilm")
     p.add_argument("--template", default="T2")
     p.add_argument("--fusion-a", type=float, default=1.0)
+    p.add_argument("--lex-a", type=float, default=1.0, help="dense weight in dense+lexical fusion (1 = dense only)")
     p.add_argument("--version", default="v1")
     p.add_argument("--no-tfidf", action="store_true")
     a = p.parse_args()
@@ -195,8 +233,10 @@ def main() -> None:
         cmd_benchmark(a.encoders, a.templates, tfidf=not a.no_tfidf)
     elif a.command == "fusion":
         cmd_fusion(a.encoder, a.template)
+    elif a.command == "lexfusion":
+        cmd_lexfusion(a.encoder, a.template)
     elif a.command == "build":
-        cmd_build(a.encoder, a.template, a.version, a.fusion_a)
+        cmd_build(a.encoder, a.template, a.version, a.fusion_a, a.lex_a)
     else:
         cmd_inspect(a.version)
 

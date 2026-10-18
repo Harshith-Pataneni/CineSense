@@ -1,0 +1,22 @@
+{
+  "liveServer.settings.ignoreFiles": [
+    "ml-service/**",
+    "backend/**",
+    "evals/**",
+    "docs/**",
+    "node_modules/**",
+    "**/.venv/**",
+    "**/node_modules/**",
+    ".git/**"
+  ],
+  "files.watcherExclude": {
+    "**/ml-service/data/**": true,
+    "**/ml-service/artifacts/**": true,
+    "**/.venv/**": true,
+    "**/node_modules/**": true
+  },
+  "search.exclude": {
+    "**/ml-service/data/**": true,
+    "**/.venv/**": true
+  }
+}

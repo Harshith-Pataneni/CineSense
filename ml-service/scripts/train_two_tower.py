@@ -61,6 +61,45 @@ def cold_item_recall(model, data, items, users, k=50) -> dict:
             f"cold_recall@{k}": float(M.recall_at_k(hits, [r for r, h in zip(rel, has) if h], k).mean())}
 
 
+def strict_cold_items(data, items, cfg: TTConfig, mf_epochs: int, users, frac=0.05, seed=0) -> dict:
+    """Item cold start, simulated: hide a seeded `frac` of items from every training
+    history, retrain MF-BPR and the two-tower without them, and measure recall@50 on
+    validation targets that are hidden items. MF has never seen them (random vectors);
+    the two-tower can only reach them through the content path."""
+    import dataclasses
+    rng = np.random.default_rng(seed)
+    n = len(data.item_keys)
+    hidden = np.zeros(n, bool)
+    hidden[rng.choice(n, int(frac * n), replace=False)] = True
+    train2 = [h[~hidden[h["idx"].to_numpy()]].reset_index(drop=True) for h in data.train]
+    data2 = dataclasses.replace(data, train=train2)
+    harness.prepare(data2)
+    # Item statistics must come from the filtered histories too, or popularity leaks.
+    pop = np.zeros(n, np.int64)
+    for h in train2:
+        np.add.at(pop, h["idx"].to_numpy(), 1)
+    order = np.argsort(-pop, kind="stable")
+    pop_rank = np.empty_like(order)
+    pop_rank[order] = np.arange(n)
+    items = dataclasses.replace(items, train_pop=pop, pop_rank=pop_rank, is_head=pop_rank < int(np.ceil(0.2 * n)))
+    out = {"hidden_items": int(hidden.sum())}
+    rel = [data.val[u][hidden[data.val[u]]] for u in users]
+    has = np.array([len(r) > 0 for r in rel])
+    out["users_with_hidden_targets"] = int(has.sum())
+    models = {
+        "MF-BPR": MFBPR(max_epochs=mf_epochs, eval_users=len(users), verbose=False).fit(data2, items),
+        "two-tower": TwoTower(cfg, verbose=False).fit(data2, items),
+        "content profile": ContentProfileRec().fit(data2, items),
+        "item-kNN": ItemKNNRec().fit(data2, items),
+        "popularity": PopularityRec().fit(data2, items),
+    }
+    for name, m in models.items():
+        ranked = harness.rank_users(m, data2, "val", 50, users[has])
+        r = [x for x, h in zip(rel, has) if h]
+        out[name] = float(M.recall_at_k(M.hit_matrix(ranked, r), r, 50).mean())
+    return out
+
+
 def cold_user_curve(models: dict, data, items, max_users: int) -> dict:
     curve = {name: {} for name in models}
     for n in HIST_LENGTHS:
@@ -94,7 +133,7 @@ def plot_cold_items(rows: dict, path: Path) -> None:
     fig, ax = plt.subplots(figsize=(6, 4))
     names = list(rows)
     ax.bar(names, [rows[n].get("cold_recall@50", 0) for n in names])
-    ax.set(ylabel="Recall@50 on cold-item targets", title=f"Cold items (< {COLD_ITEM_MAX} train positives)")
+    ax.set(ylabel="val Recall@50 on hidden items", title="Item cold start: 5% of items hidden from training")
     fig.tight_layout(); fig.savefig(path, dpi=110)
 
 
@@ -151,9 +190,12 @@ def main() -> None:
     cold = {"MF-BPR": cold_item_recall(mf, data, items, users), "two-tower": cold_item_recall(best, data, items, users),
             "content profile": cold_item_recall(content, data, items, users),
             "item-kNN": cold_item_recall(knn, data, items, users)}
-    report["cold_items"] = cold
-    plot_cold_items(cold, FIG / "stage4_cold_items.png")
-    print("  " + json.dumps(cold))
+    report["cold_items_lt5"] = cold
+    print("  natural cold items (< 5 train positives): " + json.dumps(cold))
+    strict = strict_cold_items(data, items, best.cfg, 3 if a.quick else 15, users)
+    report["cold_items_strict"] = strict
+    plot_cold_items({k: {"cold_recall@50": v} for k, v in strict.items() if isinstance(v, float)}, FIG / "stage4_cold_items.png")
+    print("  strict cold items (hidden from training): " + json.dumps(strict))
 
     print("[4b] cold users")
     curve = cold_user_curve({"two-tower": best, "content profile": content, "item-kNN": knn, "popularity": pop},
@@ -171,7 +213,7 @@ def main() -> None:
     best_base = max(v["ndcg@10"] for v in report["baselines_val"].values())
     print(json.dumps({"mf_bpr": report["mf_bpr"]["val"]["ndcg@10"], "two_tower": report["two_tower"]["val"]["ndcg@10"],
                       "best_baseline": best_base, "gate_two_tower_beats_baselines": report["two_tower"]["val"]["ndcg@10"] >= best_base,
-                      "gate_cold_items": cold["two-tower"].get("cold_recall@50", 0) > cold["MF-BPR"].get("cold_recall@50", 0)}, indent=2))
+                      "gate_cold_items": strict["two-tower"] > strict["MF-BPR"]}, indent=2))
 
 
 if __name__ == "__main__":
