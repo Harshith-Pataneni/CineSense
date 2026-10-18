@@ -28,3 +28,4 @@ Every number in the README or resume must trace back to a row here.
 | 2026-10-18 | 4 | Plan change: "cold items < 5 train interactions" is nearly empty when the eval universe is movies with >= 50 ratings; added strict item cold start (5% of items hidden from all training histories) | — | — | — | Decision |
 | 2026-10-18 | 8 | Gemini free tier: gemini-3.5-flash limited to 20 requests/day/model; default model -> gemini-3.8-flash with per-model 429 fallback (3.5-flash, 3.1-flash-lite) | — | — | — | Decision |
 | 2026-10-18 | 8 | Gemini thinking tokens count against maxOutputTokens (286/300 observed) -> separate thinking budget (default 0) | — | — | — | Bug fix |
+| 2026-10-18 | 3 | Baselines on val (30k users), NDCG@10 [95% CI] | NDCG@10 | — | random 0.0010; popularity 0.0550 [0.0536, 0.0564]; bayesian 0.0298; content 0.0130; content-weighted 0.0138; item-kNN 0.0963 [0.0945, 0.0982] | docs/results.md, reports/eval/*_val.json |
