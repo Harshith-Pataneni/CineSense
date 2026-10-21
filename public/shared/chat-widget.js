@@ -187,6 +187,17 @@ class ChatWidget {
     const t = frame.type;
     if (['chat.start', 'chat.delta', 'tool.status', 'chat.end', 'chat.error', 'confirm.request'].includes(t)) {
       this.dispatch(frame);
+      if (t === 'chat.end') {
+        const lastMsg = this.state.messages[this.state.messages.length - 1];
+        if (lastMsg && lastMsg.cards && lastMsg.cards.length > 0 && !lastMsg.autoSpotlighted) {
+          lastMsg.autoSpotlighted = true;
+          const topCard = lastMsg.cards[0];
+          const ui = window.CineSenseUI;
+          if (ui && ui.showSpotlight) {
+            ui.showSpotlight(topCard, lastMsg.cards, topCard.reason || 'Top match for your search');
+          }
+        }
+      }
     } else if (t === 'ui.action') {
       const runId = frame.payload.run_id;
       const result = await executeAction(frame, { renderCard: (args) => this.dispatch({ type: 'card', runId, card: { ...(args.item || {}), key: args.key, reason: args.reason } }) });
@@ -277,6 +288,14 @@ class ChatWidget {
     if (reason) info.append(el('div', 'cs-reason', reason));
     const actions = el('div', 'cs-card-actions');
     const btn = (label, fn) => { const b = el('button', 'cs-btn', label); b.type = 'button'; b.addEventListener('click', () => fn(b)); actions.append(b); return b; };
+    btn('🎯 Spotlight', () => {
+      const ui = window.CineSenseUI;
+      if (ui && ui.showSpotlight) {
+        ui.showSpotlight(c, [c], c.reason || 'Selected from chat');
+      } else if (ui && ui.openDetail) {
+        ui.openDetail(c.key);
+      }
+    });
     btn('Details', () => {
       const ui = window.CineSenseUI;
       if (ui && ui.openDetail) ui.openDetail(c.key);

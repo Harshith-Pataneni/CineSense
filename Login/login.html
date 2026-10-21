@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sign In - Movie & Series Decider</title>
+  <title>CineSense - Sign In</title>
   <link rel="stylesheet" href="login.css" />
 </head>
 <body>
@@ -13,8 +13,8 @@
       <div class="brand-icon-wrapper">
         <span>🎬</span>
       </div>
-      <h1>Decider</h1>
-      <p>Your personal streaming concierge</p>
+      <h1>CineSense</h1>
+      <p>Your AI-Powered Streaming Concierge</p>
     </header>
 
     <div class="login-container">
@@ -77,7 +77,7 @@
       <div id="signupPanel" style="display:none;">
         <div class="panel-header">
           <h2>Create Account</h2>
-          <p>Join Decider to get custom movie & TV picks</p>
+          <p>Join CineSense to get custom movie & TV picks</p>
         </div>
 
         <form id="signupForm">
@@ -144,6 +144,10 @@
   </div>
 
   <script>
+    const API_ORIGIN = (typeof window !== 'undefined' && window.location.origin && window.location.origin.includes(':5000'))
+      ? ''
+      : 'http://localhost:5000';
+
     // --- Toggle panels ---
     const showSignup = document.getElementById('showSignup');
     const showLogin = document.getElementById('showLogin');
@@ -168,7 +172,7 @@
       guestBtn.addEventListener('click', () => {
         localStorage.setItem('token', 'guest-token-' + Date.now());
         localStorage.setItem('userName', 'Guest Explorer');
-        localStorage.setItem('userEmail', 'guest@decider.local');
+        localStorage.setItem('userEmail', 'guest@cinesense.local');
         window.location.href = '../Main/index.html';
       });
     }
@@ -187,7 +191,7 @@
       submitBtn.disabled = true;
 
       try {
-        const response = await fetch('http://localhost:5000/auth/login', {
+        const response = await fetch(`${API_ORIGIN}/auth/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password }),
@@ -204,7 +208,7 @@
             const guestI = JSON.parse(localStorage.getItem('decider_interested_titles') || '[]');
             const guestR = JSON.parse(localStorage.getItem('decider_user_ratings') || '[]');
             if (guestW.length > 0 || guestI.length > 0 || guestR.length > 0) {
-              const migRes = await fetch('http://localhost:5000/api/user/migrate', {
+              const migRes = await fetch(`${API_ORIGIN}/api/user/migrate`, {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
@@ -262,7 +266,7 @@
       submitBtn.disabled = true;
 
       try {
-        const response = await fetch('http://localhost:5000/auth/register', {
+        const response = await fetch(`${API_ORIGIN}/auth/register`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, email, password }),
@@ -288,10 +292,10 @@
 
     // --- Google OAuth ---
     document.getElementById('googleBtn').addEventListener('click', () => {
-      window.location.href = 'http://localhost:5000/auth/google';
+      window.location.href = `${API_ORIGIN}/auth/google`;
     });
     document.getElementById('googleBtnSignup').addEventListener('click', () => {
-      window.location.href = 'http://localhost:5000/auth/google';
+      window.location.href = `${API_ORIGIN}/auth/google`;
     });
   </script>
 </body>

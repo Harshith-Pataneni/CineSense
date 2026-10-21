@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Decider - What Are We Watching Tonight?</title>
+  <title>CineSense - AI-Powered Streaming Intelligence & Discovery</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="../public/shared/chat.css" />
 </head>
@@ -35,12 +35,6 @@
           <span>🔖 Interested</span>
           <span class="tab-badge" id="interestedTabBadge">0</span>
         </button>
-        <button type="button" class="hub-tab" data-tab="recommended">
-          <span>✨ For You</span>
-        </button>
-        <button type="button" class="hub-tab" data-tab="popular">
-          <span>🔥 Popular</span>
-        </button>
       </div>
 
       <!-- Tab Content Panels -->
@@ -62,22 +56,6 @@
           </div>
           <div class="hub-media-list" id="interestedList"></div>
         </div>
-
-        <!-- Panel 2: Recommended For You -->
-        <div class="hub-panel" id="recommendedPanel">
-          <div class="panel-meta-bar">
-            <span>Curated For You</span>
-          </div>
-          <div class="hub-media-list" id="recommendedList"></div>
-        </div>
-
-        <!-- Panel 3: Popular -->
-        <div class="hub-panel" id="popularPanel">
-          <div class="panel-meta-bar">
-            <span>Trending Titles</span>
-          </div>
-          <div class="hub-media-list" id="popularList"></div>
-        </div>
       </div>
     </aside>
     <div class="overlay" id="sidebarOverlay"></div>
@@ -89,29 +67,60 @@
       <button type="button" class="nav-sidebar-toggle" id="openSidebarNavBtn" aria-label="Open My Hub">☰</button>
       <a href="index.html" class="brand-wrapper">
         <div class="brand-logo-icon">🎬</div>
-        <h1 class="brand-name">Decider</h1>
+        <h1 class="brand-name">CineSense</h1>
       </a>
     </div>
 
-    <nav class="nav-links">
-      <button type="button" id="openSidebarBtn" class="nav-link-btn" style="border-color: rgba(99, 102, 241, 0.4); color: #c7d2fe; cursor: pointer; background: rgba(99, 102, 241, 0.1);">
-        <span>📚</span>
-        <span>My Hub</span>
-        <span class="hub-count-badge" id="watchedCountBadge">0</span>
-      </button>
-      <a href="../Movies/index.html" class="nav-link-btn">
-        <span>🎬</span>
-        <span>Movies</span>
-      </a>
-      <a href="../Series/index.html" class="nav-link-btn">
-        <span>📺</span>
-        <span>TV Series</span>
-      </a>
-      <a href="javascript:void(0)" id="surpriseMeBtn" class="nav-link-btn" style="border-color: rgba(245, 158, 11, 0.4); color: #fef3c7;">
-        <span>🎲</span>
-        <span>Surprise Me</span>
-      </a>
-    </nav>
+    <div class="nav-right-group">
+      <nav class="nav-links">
+        <button type="button" id="openSidebarBtn" class="nav-link-btn" style="border-color: rgba(99, 102, 241, 0.4); color: #c7d2fe; cursor: pointer; background: rgba(99, 102, 241, 0.1);">
+          <span>📚</span>
+          <span>My Hub</span>
+          <span class="hub-count-badge" id="watchedCountBadge">0</span>
+        </button>
+        <a href="#forYouSection" id="navForYouBtn" class="nav-link-btn" style="border-color: rgba(168, 85, 247, 0.4); color: #e9d5ff;">
+          <span>✨</span>
+          <span>For You</span>
+        </a>
+        <a href="#popularSection" id="navTrendingBtn" class="nav-link-btn" style="border-color: rgba(239, 68, 68, 0.4); color: #fecaca;">
+          <span>🔥</span>
+          <span>Trending</span>
+        </a>
+        <a href="../Movies/index.html" class="nav-link-btn">
+          <span>🎬</span>
+          <span>Movies</span>
+        </a>
+        <a href="../Series/index.html" class="nav-link-btn">
+          <span>📺</span>
+          <span>TV Series</span>
+        </a>
+        <a href="javascript:void(0)" id="surpriseMeBtn" class="nav-link-btn" style="border-color: rgba(245, 158, 11, 0.4); color: #fef3c7;">
+          <span>🎲</span>
+          <span>Surprise Me</span>
+        </a>
+      </nav>
+
+      <!-- User Bar Dropdown -->
+      <div class="user-bar" id="userBar">
+        <button class="user-bar-btn" id="userBarBtn" aria-haspopup="true" aria-expanded="false" title="Account Menu">
+          <div class="user-avatar" id="userAvatar">?</div>
+          <span class="user-name-text" id="userNameText">Loading...</span>
+          <span class="user-chevron">▼</span>
+        </button>
+        <div class="user-menu" id="userMenu">
+          <div class="user-menu-header">
+            <div class="menu-name" id="menuName">User</div>
+            <div class="menu-email" id="menuEmail"></div>
+          </div>
+          <button class="user-menu-item" id="switchAccountBtn">
+            <span class="menu-icon">🔄</span> Switch Account
+          </button>
+          <button class="user-menu-item danger" id="logoutBtn">
+            <span class="menu-icon">↩</span> Log Out
+          </button>
+        </div>
+      </div>
+    </div>
   </header>
 
   <!-- Page Main Content -->
@@ -172,6 +181,45 @@
       </article>
     </section>
 
+    <!-- Dedicated Horizontal Showcase Shelves -->
+    <section class="shelf-section" id="forYouSection">
+      <div class="shelf-header">
+        <div class="shelf-title-wrap">
+          <span class="shelf-icon">✨</span>
+          <div>
+            <h2 class="shelf-title">Curated For You</h2>
+            <p class="shelf-desc">AI-powered recommendations tuned to your taste profile</p>
+          </div>
+        </div>
+        <div class="shelf-controls">
+          <button type="button" class="shelf-nav-btn" id="forYouPrevBtn" aria-label="Scroll left">‹</button>
+          <button type="button" class="shelf-nav-btn" id="forYouNextBtn" aria-label="Scroll right">›</button>
+        </div>
+      </div>
+      <div class="shelf-carousel" id="forYouCarousel">
+        <div class="shelf-loading">Loading personalized picks...</div>
+      </div>
+    </section>
+
+    <section class="shelf-section" id="popularSection">
+      <div class="shelf-header">
+        <div class="shelf-title-wrap">
+          <span class="shelf-icon">🔥</span>
+          <div>
+            <h2 class="shelf-title">Trending & Popular in India</h2>
+            <p class="shelf-desc">What everyone is watching across Netflix, Prime Video, Hotstar & more</p>
+          </div>
+        </div>
+        <div class="shelf-controls">
+          <button type="button" class="shelf-nav-btn" id="popularPrevBtn" aria-label="Scroll left">‹</button>
+          <button type="button" class="shelf-nav-btn" id="popularNextBtn" aria-label="Scroll right">›</button>
+        </div>
+      </div>
+      <div class="shelf-carousel" id="popularCarousel">
+        <div class="shelf-loading">Loading trending titles...</div>
+      </div>
+    </section>
+
     <!-- Quick Decider Banner -->
     <section class="quick-decider-banner">
       <div class="decider-text">
@@ -193,26 +241,7 @@
 
   <!-- Chat is rendered by ../public/shared/chat-widget.js (shared across pages) -->
 
-  <!-- ── Floating User Bar ── -->
-  <div class="user-bar" id="userBar">
-    <div class="user-menu" id="userMenu">
-      <div class="user-menu-header">
-        <div class="menu-name" id="menuName">User</div>
-        <div class="menu-email" id="menuEmail"></div>
-      </div>
-      <button class="user-menu-item" id="switchAccountBtn">
-        <span class="menu-icon">🔄</span> Switch Account
-      </button>
-      <button class="user-menu-item danger" id="logoutBtn">
-        <span class="menu-icon">↩</span> Log Out
-      </button>
-    </div>
-    <button class="user-bar-btn" id="userBarBtn" aria-haspopup="true" aria-expanded="false">
-      <div class="user-avatar" id="userAvatar">?</div>
-      <span class="user-name-text" id="userNameText">Loading...</span>
-      <span class="user-chevron">▲</span>
-    </button>
-  </div>
+
 
   <!-- ── Decider Modal ── -->
   <div id="deciderModal" class="main-modal" role="dialog" aria-modal="true">

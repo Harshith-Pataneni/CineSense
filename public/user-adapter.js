@@ -459,16 +459,75 @@
         }
       }
     },
+    initUserBar() {
+      const userBar = document.getElementById('userBar');
+      const userBarBtn = document.getElementById('userBarBtn');
+      if (!userBar || !userBarBtn) return;
+
+      const userAvatar = document.getElementById('userAvatar');
+      const userNameText = document.getElementById('userNameText');
+      const menuName = document.getElementById('menuName');
+      const menuEmail = document.getElementById('menuEmail');
+
+      const token = localStorage.getItem('token');
+      const isGuestMode = !token || token.startsWith('guest');
+      const userName = localStorage.getItem('userName') || (isGuestMode ? 'Guest Explorer' : 'User');
+      const userEmail = localStorage.getItem('userEmail') || (isGuestMode ? 'Guest Mode' : '');
+      const initials = userName.split(' ').filter(Boolean).map(s => s[0]).join('').substring(0, 2).toUpperCase() || 'U';
+
+      if (userAvatar) userAvatar.textContent = initials;
+      if (userNameText) userNameText.textContent = userName;
+      if (menuName) menuName.textContent = userName;
+      if (menuEmail) menuEmail.textContent = userEmail;
+
+      userBarBtn.onclick = (e) => {
+        e.stopPropagation();
+        const isOpen = userBar.classList.toggle('open');
+        userBarBtn.setAttribute('aria-expanded', isOpen);
+      };
+
+      document.addEventListener('click', (e) => {
+        if (!userBar.contains(e.target)) {
+          userBar.classList.remove('open');
+          userBarBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      const switchBtn = document.getElementById('switchAccountBtn');
+      if (switchBtn) {
+        switchBtn.onclick = () => {
+          localStorage.removeItem('token');
+          localStorage.removeItem('userEmail');
+          localStorage.removeItem('userName');
+          window.location.href = '../Login/login.html';
+        };
+      }
+
+      const logoutBtn = document.getElementById('logoutBtn');
+      if (logoutBtn) {
+        logoutBtn.onclick = () => {
+          localStorage.removeItem('token');
+          localStorage.removeItem('userEmail');
+          localStorage.removeItem('userName');
+          window.location.href = '../Login/login.html';
+        };
+      }
+    }
   };
 
   window.UserAdapter = UserAdapter;
 
-  // Auto-sync on page load
+  // Auto-sync library and bind user bar on page load
   if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => UserAdapter.syncLibrary());
-    } else {
+    const onReady = () => {
       UserAdapter.syncLibrary();
+      UserAdapter.initUserBar();
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', onReady);
+    } else {
+      onReady();
     }
   }
 })(window);
+

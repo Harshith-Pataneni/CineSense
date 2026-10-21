@@ -90,8 +90,16 @@ register('open_title_detail', async ({ key }) => {
   return ui.openDetail(key);
 });
 
+register('spotlight_pick', async ({ key, item, candidates, reason }) => {
+  const ui = window.CineSenseUI;
+  if (ui && ui.showSpotlight) return ui.showSpotlight(item, candidates, reason);
+  if (ui && ui.openDetail) return ui.openDetail(key);
+  return { shown: key };
+});
+
 // surface_recommendation_card is rendered by the chat widget itself (page-agnostic).
 register('surface_recommendation_card', (args, ctx) => {
   if (ctx && ctx.renderCard) ctx.renderCard(args);
   return { shown: args.key };
 });
+

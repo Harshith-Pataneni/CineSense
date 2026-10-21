@@ -38,7 +38,8 @@ async function runFallbackTurn(userText, ctx, emit) {
   }
   let text;
   if (picks.length) {
-    text = `${BASIC_NOTE} Here are ${picks.length} ${describe(c)}: ${picks.map(p => `**${p.title}**${p.year ? ` (${p.year})` : ''}`).join(', ')}.`;
+    const topPick = picks[0];
+    text = `${BASIC_NOTE} I shortlisted ${picks.length} ${describe(c)} and picked **${topPick.title}** as the top recommendation: ${picks.map(p => `**${p.title}**${p.year ? ` (${p.year})` : ''}`).join(', ')}.`;
   } else {
     text = `${BASIC_NOTE} I couldn't find ${describe(c)}${result && result.relaxation_hint ? ` (${result.relaxation_hint})` : ''}. Try loosening a filter.`;
   }

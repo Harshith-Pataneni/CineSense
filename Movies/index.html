@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Movies Decider - Find What To Watch</title>
+  <title>CineSense Movies - Film Discovery & Recommender</title>
   <link rel="stylesheet" href="movies.css" />
   <link rel="stylesheet" href="../public/shared/chat.css" />
 </head>
@@ -20,7 +20,7 @@
     <header class="top-nav">
       <a href="../Main/index.html" class="nav-back-link">
         <span>←</span>
-        <span>Back to Decider</span>
+        <span>Back to Hub</span>
       </a>
 
       <div class="brand-badge">
@@ -36,6 +36,26 @@
         <div class="quick-stats-pill" id="statsPill">
           <span>Catalog:</span>
           <span class="count" id="activeFilterSummary">Ready</span>
+        </div>
+        <!-- User Bar Dropdown -->
+        <div class="user-bar" id="userBar">
+          <button class="user-bar-btn" id="userBarBtn" aria-haspopup="true" aria-expanded="false" title="Account Menu">
+            <div class="user-avatar" id="userAvatar">?</div>
+            <span class="user-name-text" id="userNameText">Loading...</span>
+            <span class="user-chevron">▼</span>
+          </button>
+          <div class="user-menu" id="userMenu">
+            <div class="user-menu-header">
+              <div class="menu-name" id="menuName">User</div>
+              <div class="menu-email" id="menuEmail"></div>
+            </div>
+            <button class="user-menu-item" id="switchAccountBtn">
+              <span class="menu-icon">🔄</span> Switch Account
+            </button>
+            <button class="user-menu-item danger" id="logoutBtn">
+              <span class="menu-icon">↩</span> Log Out
+            </button>
+          </div>
         </div>
       </div>
     </header>

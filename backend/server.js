@@ -37,6 +37,10 @@ app.use('/api/interactions', interactionsRoutes);
 app.use('/api/recommendations', recommendationsRoutes);
 app.use('/agent', agentRoutes);
 
+// Serve frontend static files from the project root
+const path = require('path');
+app.use(express.static(path.join(__dirname, '..')));
+
 // Browsers cannot set headers on a WebSocket, so the JWT arrives in the first frame.
 function verifyWsToken(token) {
   try {

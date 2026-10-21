@@ -174,7 +174,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Hub Tab Switching
+// Hub Tab Switching (Watched & Interested)
 const hubTabs = document.querySelectorAll('.hub-tab');
 const hubPanels = document.querySelectorAll('.hub-panel');
 
@@ -183,9 +183,6 @@ hubTabs.forEach(tab => {
     const tabName = tab.dataset.tab;
     hubTabs.forEach(t => t.classList.toggle('active', t === tab));
     hubPanels.forEach(p => p.classList.toggle('active', p.id === `${tabName}Panel`));
-
-    if (tabName === 'recommended') loadRecommendedTab();
-    if (tabName === 'popular') loadPopularTab();
   });
 });
 
@@ -331,176 +328,85 @@ document.getElementById('clearInterestedBtn')?.addEventListener('click', () => {
   }
 });
 
-// Recommended & Popular Tab Loaders
-let recommendedLoaded = false;
-let popularLoaded = false;
+// ─── SHOWCASE HORIZONTAL SHELVES (FOR YOU & TRENDING) ───
+let shelvesLoaded = false;
 
-async function loadRecommendedTab(force = false) {
-  if (recommendedLoaded && !force) return;
-  const container = document.getElementById('recommendedList');
-  if (!container) return;
-  const R = window.CineSenseReco;
-
-  container.innerHTML = `<div style="text-align: center; padding: 30px;"><div class="dice-spinner" style="font-size: 2rem;">🎲</div><p style="font-size: 0.85rem; color: var(--text-muted);">Personalizing your picks...</p></div>`;
-
-  try {
-    const data = await R.recommend({ k: 12 });
-    if (data.history_size === 0 && !data.diagnostics?.degraded) {
-      renderOnboarding(container);
-      return;
-    }
-    renderFeed(container, data);
-    recommendedLoaded = true;
-  } catch (e) {
-    container.innerHTML = `<p style="text-align: center; color: var(--text-dim); padding: 20px;">Could not load recommendations.</p>`;
-  }
-}
-
-// Personalized feed with reason chips; logs impressions and opens for online evaluation.
-function renderFeed(container, data) {
-  const R = window.CineSenseReco;
-  container.replaceChildren();
-  if (data.diagnostics?.degraded) {
-    const note = document.createElement('div');
-    note.className = 'cs-degraded';
-    note.textContent = 'Personalization is temporarily unavailable — showing popular picks.';
-    container.appendChild(note);
-  }
-  const items = data.items || [];
-  items.forEach((it, position) => {
-    const item = R.toLegacyItem(it);
-    const card = document.createElement('div');
-    card.className = 'sidebar-media-item';
-    const img = document.createElement('img');
-    img.className = 'sidebar-media-thumb';
-    img.src = item.poster; img.alt = ''; img.onerror = () => { img.src = FALLBACK_POSTER; };
-    const info = document.createElement('div');
-    info.className = 'sidebar-media-info';
-    const title = document.createElement('div');
-    title.className = 'sidebar-media-title';
-    title.textContent = item.title; title.title = item.title;
-    const meta = document.createElement('div');
-    meta.className = 'sidebar-media-meta';
-    meta.textContent = `⭐ ${item.rating}  ·  ${item.year}  ·  ${item.type === 'tv' ? 'Series' : 'Film'}`;
-    info.append(title, meta, R.reasonChips(it.reasons));
-    card.append(img, info);
-    card.addEventListener('click', () => {
-      R.logRecEvent({ request_id: data.request_id, model_version: data.model_version, variant: data.variant, surface: 'feed', event: 'open_detail', key: it.key, position });
-      showItemDetailsModal({ ...item, recRequest: { request_id: data.request_id, model_version: data.model_version, variant: data.variant, position, surface: 'feed' } });
-    });
-    container.appendChild(card);
-    R.logRecEvent({ request_id: data.request_id, model_version: data.model_version, variant: data.variant, surface: 'feed', event: 'impression', key: it.key, position });
-  });
-  if (!items.length) container.insertAdjacentHTML('beforeend', '<p style="text-align:center;color:var(--text-dim);padding:20px;">No picks right now.</p>');
-}
-
-// Cold start: ask for a few titles the user loves (search autocomplete), store as "liked".
-function renderOnboarding(container) {
-  const R = window.CineSenseReco;
-  const picked = new Map();
-  container.replaceChildren();
-  const box = document.createElement('div');
-  box.className = 'cs-onboard';
-  const h = document.createElement('h4'); h.textContent = 'Tell us 5 titles you love';
-  const p = document.createElement('p'); p.style.cssText = 'font-size:0.8rem;color:var(--text-muted);margin:0';
-  p.textContent = 'Search and tap to pick. Your feed is built from these.';
-  const input = document.createElement('input'); input.placeholder = 'e.g. Interstellar, Panchayat, 3 Idiots';
-  input.setAttribute('aria-label', 'Search titles you love');
-  const results = document.createElement('div'); results.className = 'cs-onboard-results';
-  const done = document.createElement('button'); done.type = 'button'; done.className = 'btn-spin-again'; done.style.marginTop = '8px';
-  const updateDone = () => { done.textContent = picked.size ? `Build my feed (${picked.size} picked)` : 'Pick a few titles'; done.disabled = picked.size === 0; };
-  updateDone();
-  let t = null;
-  input.addEventListener('input', () => {
-    clearTimeout(t);
-    t = setTimeout(async () => {
-      const q = input.value.trim();
-      if (q.length < 2) { results.replaceChildren(); return; }
-      try {
-        const data = await R.search(q);
-        results.replaceChildren();
-        for (const it of data.items || []) {
-          const b = document.createElement('button'); b.type = 'button';
-          b.textContent = `${it.title} (${it.year || '—'}) · ${it.media_type === 'tv' ? 'Series' : 'Film'}`;
-          if (picked.has(it.key)) b.classList.add('cs-on');
-          b.addEventListener('click', () => {
-            if (picked.has(it.key)) picked.delete(it.key); else picked.set(it.key, it);
-            b.classList.toggle('cs-on', picked.has(it.key));
-            updateDone();
-          });
-          results.appendChild(b);
-        }
-      } catch (e) { results.textContent = 'Search is unavailable right now.'; }
-    }, 250);
-  });
-  done.addEventListener('click', async () => {
-    done.disabled = true; done.textContent = 'Building…';
-    await Promise.all([...picked.keys()].map(k => R.logInteraction(k, 'liked')));
-    recommendedLoaded = false;
-    loadRecommendedTab(true);
-  });
-  box.append(h, p, input, results, done);
-  container.appendChild(box);
-}
-
-async function loadPopularTab() {
-  if (popularLoaded) return;
-  const container = document.getElementById('popularList');
-  if (!container) return;
-
-  container.innerHTML = `<div style="text-align: center; padding: 30px;"><div class="dice-spinner" style="font-size: 2rem;">🔥</div><p style="font-size: 0.85rem; color: var(--text-muted);">Loading trending titles...</p></div>`;
-
-  try {
-    const res = await fetch(`${API_BASE_URL}/discover?type=movie&sort_by=popularity.desc&vote_count.gte=100&page=1`);
-    const data = await res.json();
-    const items = (data.results || []).filter(item => item && item.poster_path).slice(0, 10);
-    renderSidebarItems(container, items, 'movie');
-    popularLoaded = true;
-  } catch (e) {
-    container.innerHTML = `<p style="text-align: center; color: var(--text-dim); padding: 20px;">Could not load popular titles.</p>`;
-  }
-}
-
-function renderSidebarItems(container, items, defaultType = null) {
-  container.innerHTML = items.map(item => {
-    const title = item.title || item.name || 'Untitled';
-    const type = item.media_type || defaultType || (item.title ? 'movie' : 'tv');
-    const year = (item.release_date || item.first_air_date || '').slice(0, 4) || 'N/A';
-    const rating = item.vote_average ? item.vote_average.toFixed(1) : (item.rating || 'NR');
-    const poster = getPosterUrl(item);
-
-    return `
-      <div class="sidebar-media-item" data-id="${item.id}" data-type="${type}">
-        <img src="${poster}" class="sidebar-media-thumb" alt="${title}" onerror="this.src='${FALLBACK_POSTER}'" />
-        <div class="sidebar-media-info">
-          <div class="sidebar-media-title" title="${title}">${title}</div>
-          <div class="sidebar-media-meta">
-            <span>⭐ ${rating}</span>
-            <span>📅 ${year}</span>
-            <span class="sidebar-media-type">${type === 'tv' ? 'Series' : 'Film'}</span>
-          </div>
-        </div>
+function createShelfCard(item, reasonText = '') {
+  const card = document.createElement('article');
+  card.className = 'shelf-card';
+  const poster = getPosterUrl(item);
+  card.innerHTML = `
+    <img src="${poster}" class="shelf-card-poster" alt="${item.title}" loading="lazy" onerror="this.src='${FALLBACK_POSTER}'" />
+    <div class="shelf-card-body">
+      <div class="shelf-card-title" title="${item.title}">${item.title}</div>
+      <div class="shelf-card-meta">
+        <span>⭐ ${item.rating || 'NR'}</span>
+        <span>📅 ${item.year || 'N/A'}</span>
       </div>
-    `;
-  }).join('');
+      ${reasonText ? `<div class="shelf-card-reason">${reasonText}</div>` : ''}
+    </div>
+  `;
+  card.addEventListener('click', () => showItemDetailsModal(item));
+  return card;
+}
 
-  container.querySelectorAll('.sidebar-media-item').forEach(card => {
-    card.addEventListener('click', () => {
-      const id = card.dataset.id;
-      const found = items.find(m => String(m.id) === String(id));
-      if (found) {
-        showItemDetailsModal({
-          id: found.id,
-          title: found.title || found.name,
-          type: found.media_type || defaultType || (found.title ? 'movie' : 'tv'),
-          poster: found.poster_path ? `${IMAGE_BASE_URL}${found.poster_path}` : FALLBACK_POSTER,
-          rating: found.vote_average ? found.vote_average.toFixed(1) : 'NR',
-          year: (found.release_date || found.first_air_date || '').slice(0, 4),
-          overview: found.overview || ''
+async function loadShelves() {
+  if (shelvesLoaded) return;
+  shelvesLoaded = true;
+  const forYouCarousel = document.getElementById('forYouCarousel');
+  const popularCarousel = document.getElementById('popularCarousel');
+
+  const setupScroll = (prevId, nextId, container) => {
+    document.getElementById(prevId)?.addEventListener('click', () => container.scrollBy({ left: -420, behavior: 'smooth' }));
+    document.getElementById(nextId)?.addEventListener('click', () => container.scrollBy({ left: 420, behavior: 'smooth' }));
+  };
+  if (forYouCarousel) setupScroll('forYouPrevBtn', 'forYouNextBtn', forYouCarousel);
+  if (popularCarousel) setupScroll('popularPrevBtn', 'popularNextBtn', popularCarousel);
+
+  // 1. Load For You Carousel
+  if (forYouCarousel) {
+    const R = window.CineSenseReco;
+    try {
+      const data = R ? await R.recommend({ k: 12 }) : null;
+      const items = (data && data.items && data.items.length) ? data.items : [];
+      forYouCarousel.replaceChildren();
+      if (!items.length) {
+        forYouCarousel.innerHTML = `<div class="shelf-loading">Rate or add titles to your watchlist to unlock custom AI curation!</div>`;
+      } else {
+        items.forEach(it => {
+          const item = R.toLegacyItem(it);
+          const reason = (it.reasons && it.reasons[0]) ? R.reasonText(it.reasons[0]) : '';
+          forYouCarousel.appendChild(createShelfCard(item, reason));
         });
       }
-    });
-  });
+    } catch (e) {
+      forYouCarousel.innerHTML = `<div class="shelf-loading">Could not load recommendations right now.</div>`;
+    }
+  }
+
+  // 2. Load Trending & Popular Carousel
+  if (popularCarousel) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/discover?type=movie&sort_by=popularity.desc&vote_count.gte=100&page=1`);
+      const data = await res.json();
+      const items = (data.results || []).filter(item => item && item.poster_path).slice(0, 14);
+      popularCarousel.replaceChildren();
+      items.forEach(raw => {
+        const item = {
+          id: raw.id,
+          title: raw.title || raw.name,
+          type: raw.media_type || (raw.title ? 'movie' : 'tv'),
+          poster: raw.poster_path ? `${IMAGE_BASE_URL}${raw.poster_path}` : FALLBACK_POSTER,
+          rating: raw.vote_average ? raw.vote_average.toFixed(1) : 'NR',
+          year: (raw.release_date || raw.first_air_date || '').slice(0, 4),
+          overview: raw.overview || ''
+        };
+        popularCarousel.appendChild(createShelfCard(item, '🔥 Trending'));
+      });
+    } catch (e) {
+      popularCarousel.innerHTML = `<div class="shelf-loading">Could not load trending titles right now.</div>`;
+    }
+  }
 }
 
 // ─── AUTH GUARD + USER BAR ───
@@ -524,51 +430,9 @@ if (!localStorage.getItem('token')) {
   window.location.href = '../Login/login.html';
 }
 
-const userName = localStorage.getItem('userName') || localStorage.getItem('userEmail') || 'User';
-const userEmail = localStorage.getItem('userEmail') || '';
-const initials = userName.slice(0, 2).toUpperCase();
+// User profile dropdown is managed centrally by UserAdapter.initUserBar()
+if (window.UserAdapter) window.UserAdapter.initUserBar();
 
-const userAvatar = document.getElementById('userAvatar');
-const userNameText = document.getElementById('userNameText');
-const menuName = document.getElementById('menuName');
-const menuEmail = document.getElementById('menuEmail');
-
-if (userAvatar) userAvatar.textContent = initials;
-if (userNameText) userNameText.textContent = userName;
-if (menuName) menuName.textContent = userName;
-if (menuEmail) menuEmail.textContent = userEmail;
-
-// Chat: rendered by ../public/shared/chat-widget.js (agent over WebSocket).
-
-const userBar = document.getElementById('userBar');
-const userBarBtn = document.getElementById('userBarBtn');
-if (userBar && userBarBtn) {
-  userBarBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isOpen = userBar.classList.toggle('open');
-    userBarBtn.setAttribute('aria-expanded', isOpen);
-  });
-  document.addEventListener('click', (e) => {
-    if (!userBar.contains(e.target)) {
-      userBar.classList.remove('open');
-      userBarBtn.setAttribute('aria-expanded', false);
-    }
-  });
-}
-
-document.getElementById('switchAccountBtn')?.addEventListener('click', () => {
-  localStorage.removeItem('token');
-  localStorage.removeItem('userEmail');
-  localStorage.removeItem('userName');
-  window.location.href = '../Login/login.html';
-});
-
-document.getElementById('logoutBtn')?.addEventListener('click', () => {
-  localStorage.removeItem('token');
-  localStorage.removeItem('userEmail');
-  localStorage.removeItem('userName');
-  window.location.href = '../Login/login.html';
-});
 
 // Category cards navigation
 const moviesCard = document.querySelector('.card-movies');
@@ -1106,6 +970,76 @@ window.CineSenseUI = {
     showItemDetailsModal(item);
     return { opened: key };
   },
+  async showSpotlight(item, candidates = [], reason = '') {
+    if (!item) return { ok: false };
+    const all = (Array.isArray(candidates) && candidates.length) ? candidates : [item];
+    let currentIndex = all.findIndex(c => (c.key && item.key && c.key === item.key) || (c.id && item.id && String(c.id) === String(item.id)));
+    if (currentIndex < 0) currentIndex = 0;
+
+    const renderCandidate = async (idx) => {
+      const target = all[idx];
+      let fullItem = target;
+      if (target.key && (!target.overview || !target.poster)) {
+        const R = window.CineSenseReco;
+        if (R) {
+          try {
+            const t = await R.title(target.key);
+            fullItem = R.toLegacyItem({ ...t, media_type: t.media_type || target.key.split(':')[0] });
+          } catch (e) {}
+        }
+      }
+      if (!fullItem.poster && fullItem.poster_path) {
+        fullItem.poster = `${IMAGE_BASE_URL}${fullItem.poster_path}`;
+      }
+      if (!fullItem.platform) {
+        fullItem.platform = platforms[0];
+      }
+
+      const typeLabel = fullItem.type === 'tv' ? 'TV Series' : 'Movie';
+      const trailerUrl = await getTrailerUrl(fullItem.id, fullItem.type || 'movie', fullItem.title, fullItem.year);
+
+      renderSpotlightModalContent(fullItem, typeLabel, trailerUrl, null);
+
+      if (all.length > 1 && modalBody) {
+        const candidateBar = document.createElement('div');
+        candidateBar.className = 'spotlight-candidate-bar';
+        const nextIdx = (idx + 1) % all.length;
+        candidateBar.innerHTML = `
+          <div class="spotlight-candidate-header">
+            <span class="spotlight-agent-badge">
+              <span>🤖</span> <span>CineSense Agent Pick ${idx + 1} of ${all.length}</span>
+              ${reason ? `<span style="opacity: 0.8; font-weight: normal;">• ${reason}</span>` : ''}
+            </span>
+            <button type="button" class="spotlight-next-btn" id="nextCandidateBtn">
+              Next Pick (${nextIdx + 1}/${all.length}) →
+            </button>
+          </div>
+          <div class="candidate-chips-list">
+            ${all.map((c, i) => `
+              <button type="button" class="candidate-chip ${i === idx ? 'active' : ''}" data-idx="${i}">
+                ${i === 0 ? '🎯 ' : ''}${c.title || c.key || `Option ${i + 1}`}
+              </button>
+            `).join('')}
+          </div>
+        `;
+        modalBody.prepend(candidateBar);
+
+        candidateBar.querySelector('#nextCandidateBtn')?.addEventListener('click', () => {
+          renderCandidate(nextIdx);
+        });
+
+        candidateBar.querySelectorAll('.candidate-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const chosen = Number(btn.dataset.idx);
+            if (chosen !== idx) renderCandidate(chosen);
+          });
+        });
+      }
+    };
+
+    await renderCandidate(currentIndex);
+    return { spotlighted: item.title || item.key };
+  },
   getState() { return {}; },
 };
 window.dispatchEvent(new Event('cinesense:ui-ready'));
@@ -1113,3 +1047,4 @@ window.dispatchEvent(new Event('cinesense:ui-ready'));
 // Initial boot
 updateWatchedUI();
 updateInterestedUI();
+loadShelves();

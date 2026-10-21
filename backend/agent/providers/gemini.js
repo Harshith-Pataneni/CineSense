@@ -2,9 +2,9 @@
 // Model is configurable (GEMINI_MODEL) because names change; check the current docs.
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const DEFAULT_MODEL = 'gemini-3.8-flash';
-// Free-tier quotas are per model (e.g. 20 requests/day), so on a 429 we move down this list.
-const DEFAULT_FALLBACKS = 'gemini-3.5-flash,gemini-3.1-flash-lite';
+const DEFAULT_MODEL = 'gemini-3.5-flash';
+// Free-tier quotas are per model (e.g. 20 requests/day), so on a 429 or 503 we move down this list.
+const DEFAULT_FALLBACKS = 'gemini-3.8-flash,gemini-3.1-flash-lite';
 // Shared across provider instances: model -> epoch ms until which it is out of quota.
 const exhaustedUntil = new Map();
 
@@ -108,8 +108,8 @@ class GeminiProvider {
       lastError = new LLMUnavailable(`Gemini ${model} HTTP ${res.status}: ${text.slice(0, 300)}`, {
         status: res.status, retryable: res.status === 429 || res.status >= 500,
       });
-      if (res.status !== 429) throw lastError;
-      exhaustedUntil.set(model, Date.now() + retryDelayMs(text));  // out of quota: try the next model
+      if (res.status !== 429 && res.status < 500) throw lastError;
+      exhaustedUntil.set(model, Date.now() + (res.status === 429 ? retryDelayMs(text) : 30_000));
       res = null;
     }
     if (!res) throw lastError || new LLMUnavailable('all Gemini models are out of quota', { status: 429 });

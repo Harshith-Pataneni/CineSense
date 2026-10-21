@@ -56,9 +56,15 @@ const TOOLS = [
       const exclude = [...ctx.session.excludedKeys];
       const k = Math.min(Math.max(c.count + 3, MAX_RESULTS), 12);
       const body = { user: { history: ctx.history }, filters, k, exclude_keys: exclude };
-      const data = c.vibe_text
-        ? await ctx.ml.search({ ...body, query: c.vibe_text })
-        : await ctx.ml.recommend({ ...body, context: { mode: 'feed' } });
+      let data;
+      try {
+        data = c.vibe_text
+          ? await ctx.ml.search({ ...body, query: c.vibe_text })
+          : await ctx.ml.recommend({ ...body, context: { mode: 'feed' } });
+      } catch (err) {
+        const { fallbackRecommend } = require('../services/fallback');
+        data = await fallbackRecommend({ filters, k, mode: 'feed', exclude: new Set(exclude) });
+      }
       const items = (data.items || []).slice(0, MAX_RESULTS);
       remember(ctx, items);
       ctx.turn.lastResults = items;
@@ -74,9 +80,18 @@ const TOOLS = [
       + 'Use when the user asks for "something for me" without details, or asks what you know about their taste.',
     parameters: { type: 'object', properties: {} },
     async execute(_args, ctx) {
-      const data = await ctx.ml.taste({ user: { history: ctx.history } });
-      for (const r of data.recent_likes || []) ctx.turn.retrieved.set(r.key, r.title);
-      return data;
+      try {
+        const data = await ctx.ml.taste({ user: { history: ctx.history } });
+        for (const r of data.recent_likes || []) ctx.turn.retrieved.set(r.key, r.title);
+        return data;
+      } catch (err) {
+        const likes = (ctx.history || []).filter(h => h.event === 'liked' || (h.rating && h.rating >= 4));
+        return {
+          n_positive: likes.length,
+          top_genres: ['Drama', 'Action', 'Comedy'],
+          recent_likes: likes.slice(0, 3).map(h => ({ key: h.key, title: h.title || h.key })),
+        };
+      }
     },
   },
   {
@@ -86,7 +101,26 @@ const TOOLS = [
     parameters: { type: 'object', properties: { key: KEY }, required: ['key'] },
     async execute({ key }, ctx) {
       const [type, id] = key.split(':');
-      const d = await ctx.ml.title(type, id);
+      let d;
+      try {
+        d = await ctx.ml.title(type, id);
+      } catch (err) {
+        const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
+        const res = await fetch(`${TMDB_BASE_URL}/${type === 'tv' ? 'tv' : 'movie'}/${id}?api_key=${process.env.TMDB_API_KEY}`);
+        const raw = await res.json();
+        d = {
+          key,
+          title: raw.title || raw.name,
+          year: (raw.release_date || raw.first_air_date || '').slice(0, 4),
+          media_type: type,
+          rating: raw.vote_average ? Math.round(raw.vote_average * 10) / 10 : 0,
+          votes: raw.vote_count || 0,
+          runtime: raw.runtime || (raw.episode_run_time && raw.episode_run_time[0]) || null,
+          genres: (raw.genres || []).map(g => g.name),
+          platforms: [],
+          overview: raw.overview || '',
+        };
+      }
       ctx.turn.retrieved.set(d.key, d.title);
       return { key: d.key, title: d.title, year: d.year, type: d.media_type, rating: d.rating, votes: d.votes,
         runtime: d.runtime, genres: d.genres, platforms: d.platforms, overview: String(d.overview || '').slice(0, 400) };
@@ -99,8 +133,24 @@ const TOOLS = [
     parameters: { type: 'object', properties: { key: KEY, count: { type: 'integer', minimum: 1, maximum: 8 } }, required: ['key'] },
     async execute({ key, count = 6 }, ctx) {
       const [type, id] = key.split(':');
-      const data = await ctx.ml.similar(type, id, `?k=${Math.min(count + 4, 12)}`);
-      const items = (data.items || []).filter(i => !ctx.session.excludedKeys.has(i.key)).slice(0, count);
+      let items = [];
+      try {
+        const data = await ctx.ml.similar(type, id, `?k=${Math.min(count + 4, 12)}`);
+        items = (data.items || []).filter(i => !ctx.session.excludedKeys.has(i.key)).slice(0, count);
+      } catch (err) {
+        const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
+        const res = await fetch(`${TMDB_BASE_URL}/${type === 'tv' ? 'tv' : 'movie'}/${id}/similar?api_key=${process.env.TMDB_API_KEY}`);
+        const raw = await res.json();
+        items = (raw.results || []).filter(r => r.poster_path && !ctx.session.excludedKeys.has(`${type}:${r.id}`)).slice(0, count).map(r => ({
+          key: `${type}:${r.id}`,
+          title: r.title || r.name,
+          year: (r.release_date || r.first_air_date || '').slice(0, 4),
+          media_type: type,
+          rating: r.vote_average ? Math.round(r.vote_average * 10) / 10 : 0,
+          platforms: [],
+          genres: [],
+        }));
+      }
       remember(ctx, items);
       return { count: items.length, results: items.map(compactItem) };
     },
@@ -138,6 +188,34 @@ const TOOLS = [
     } },
     async execute(args, ctx) {
       return ctx.ui.dispatch('trigger_decider_spin', args, { awaitResult: false });
+    },
+  },
+  {
+    name: 'spotlight_pick',
+    kind: 'ui',
+    grounded: true,
+    description: 'Spotlight the best chosen title for the user in the interactive Spotlight modal, passing all shortlisted candidates so the user can easily cycle through them if they want alternatives.',
+    parameters: {
+      type: 'object',
+      properties: {
+        key: KEY,
+        candidates: { type: 'array', items: KEY, description: 'All shortlisted title keys (e.g. 3-6 titles)' },
+        reason: { type: 'string', maxLength: 140, description: 'Why this top title was chosen' },
+      },
+      required: ['key'],
+    },
+    async execute({ key, candidates, reason }, ctx) {
+      const bestItem = findItem(ctx, key);
+      const list = (candidates && candidates.length ? candidates : (ctx.turn.lastResults || []).map(r => r.key));
+      const candidateItems = list.map(k => findItem(ctx, k)).filter(Boolean);
+      ctx.turn.surfaced.push(key);
+      const r = await ctx.ui.dispatch('spotlight_pick', {
+        key,
+        item: bestItem,
+        candidates: candidateItems.length ? candidateItems : [bestItem],
+        reason: reason || '',
+      }, { awaitResult: false });
+      return { ...r, spotlighted: key, title: bestItem.title };
     },
   },
   {

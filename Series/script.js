@@ -818,6 +818,11 @@ window.CineSenseUI = {
     await openDetailModal(item);
     return { opened: key };
   },
+  async showSpotlight(item) {
+    const key = item.key || (item.id ? `tv:${item.id}` : null);
+    if (key) return this.openDetail(key);
+    return { ok: false };
+  },
   getState() {
     return {
       filters: { genres: genres.filter(g => selectedGenres.has(g.id)).map(g => g.name),
