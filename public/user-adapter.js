@@ -6,7 +6,7 @@
   const INTERESTED_STORAGE_KEY = 'decider_interested_titles';
   const RATINGS_STORAGE_KEY = 'decider_user_ratings';
 
-  const API_BASE_URL = (typeof window !== 'undefined' && window.location.origin && window.location.origin.includes(':5000'))
+  const API_BASE_URL = (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.location.origin.includes(':5500'))
     ? '/api'
     : 'http://localhost:5000/api';
 
