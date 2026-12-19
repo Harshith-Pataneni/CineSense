@@ -1,5 +1,5 @@
 // ─── API CONFIGURATION & CONSTANTS ───
-const API_BASE_URL = (typeof window !== 'undefined' && window.location.origin && window.location.origin.includes(':5000'))
+const API_BASE_URL = (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.location.origin.includes(':5500'))
   ? '/api'
   : 'http://localhost:5000/api';
 const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';

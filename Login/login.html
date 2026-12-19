@@ -144,7 +144,7 @@
   </div>
 
   <script>
-    const API_ORIGIN = (typeof window !== 'undefined' && window.location.origin && window.location.origin.includes(':5000'))
+    const API_ORIGIN = (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.location.origin.includes(':5500'))
       ? ''
       : 'http://localhost:5000';
 

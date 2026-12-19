@@ -10,7 +10,7 @@ function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* priv
 
 export function defaultWsUrl() {
   const loc = window.location;
-  if (loc.origin && loc.origin.includes(':5000')) return `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}/ws`;
+  if (loc.protocol.startsWith('http') && !loc.origin.includes(':5500')) return `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}/ws`;
   return 'ws://localhost:5000/ws';
 }
 
