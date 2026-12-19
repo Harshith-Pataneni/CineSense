@@ -988,6 +988,11 @@ window.CineSenseUI = {
           } catch (e) {}
         }
       }
+      if (!fullItem.id && fullItem.key && fullItem.key.includes(':')) {
+        const [kType, kId] = fullItem.key.split(':');
+        fullItem.type = fullItem.type || kType;
+        fullItem.id = Number(kId) || kId;
+      }
       if (!fullItem.poster && fullItem.poster_path) {
         fullItem.poster = `${IMAGE_BASE_URL}${fullItem.poster_path}`;
       }
