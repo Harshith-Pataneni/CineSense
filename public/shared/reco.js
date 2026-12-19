@@ -1,7 +1,9 @@
 // Shared recommendation helpers for every page (classic script -> window.CineSenseReco).
 // API calls to the gateway, reason chips, interaction + rec_event logging.
 (function () {
-  const API = (window.location.protocol.startsWith('http') && !window.location.origin.includes(':5500')) ? '/api' : 'http://localhost:5000/api';
+  const API = window.location.hostname.endsWith('.vercel.app')
+    ? 'https://cinesense-9jya.onrender.com/api'
+    : (window.location.protocol.startsWith('http') && !window.location.origin.includes(':5500')) ? '/api' : 'http://localhost:5000/api';
   const IMG = 'https://image.tmdb.org/t/p/w342';
   const FALLBACK_POSTER = 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop&q=60';
   const PLATFORM_NAMES = { netflix: 'Netflix', prime: 'Prime Video', hotstar: 'JioHotstar', sonyliv: 'SonyLIV', zee5: 'Zee5' };

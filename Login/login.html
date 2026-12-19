@@ -144,9 +144,11 @@
   </div>
 
   <script>
-    const API_ORIGIN = (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.location.origin.includes(':5500'))
-      ? ''
-      : 'http://localhost:5000';
+    const API_ORIGIN = (typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app'))
+      ? 'https://cinesense-9jya.onrender.com'
+      : (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.location.origin.includes(':5500'))
+        ? ''
+        : 'http://localhost:5000';
 
     // --- Toggle panels ---
     const showSignup = document.getElementById('showSignup');

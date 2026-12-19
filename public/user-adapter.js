@@ -6,9 +6,11 @@
   const INTERESTED_STORAGE_KEY = 'decider_interested_titles';
   const RATINGS_STORAGE_KEY = 'decider_user_ratings';
 
-  const API_BASE_URL = (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.location.origin.includes(':5500'))
-    ? '/api'
-    : 'http://localhost:5000/api';
+  const API_BASE_URL = (typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app'))
+    ? 'https://cinesense-9jya.onrender.com/api'
+    : (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.location.origin.includes(':5500'))
+      ? '/api'
+      : 'http://localhost:5000/api';
 
   function getAuthToken() {
     try {

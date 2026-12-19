@@ -1,6 +1,8 @@
-const API_BASE_URL = (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.location.origin.includes(':5500'))
-  ? '/api'
-  : 'http://localhost:5000/api';
+const API_BASE_URL = (typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app'))
+  ? 'https://cinesense-9jya.onrender.com/api'
+  : (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.location.origin.includes(':5500'))
+    ? '/api'
+    : 'http://localhost:5000/api';
 const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 const FALLBACK_POSTER = 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop&q=60';
 
