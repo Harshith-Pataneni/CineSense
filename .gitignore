@@ -3,6 +3,16 @@ node_modules/
 backend/node_modules/
 backend/.env
 interview_prep/
+Notes/
+docs/INTERVIEW_GUIDE.md
+docs/INTERVIEW_GUIDE.pdf
+
+# --- OS / Logs / Deployment ---
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+.vercel/
 
 # --- ML service ---
 .venv/
